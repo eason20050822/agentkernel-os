@@ -1,0 +1,38 @@
+# Runtime and private overrides
+.env
+.env.*
+!.env.example
+.local/
+var/
+*.sqlite*
+*.db
+*.db-*
+*.log
+*.pem
+
+# Python
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+*.egg-info/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+blob-report/
+.standalone/
+artifacts/
+
+# Local tooling
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
