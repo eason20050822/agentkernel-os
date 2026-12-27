@@ -1,0 +1,7 @@
+src/data/
+dist/
+.local/
+test-results/
+playwright-report/
+package-lock.json
+artifacts/

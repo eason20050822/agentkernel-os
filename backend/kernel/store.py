@@ -230,7 +230,11 @@ class EventStore:
             memory.put("system", spec.system, pinned=True)
             batch.append(
                 "run.created",
-                payload={"spec_hash": digest(spec.model_dump(mode="json")), "title": spec.title},
+                payload={
+                    "spec_hash": digest(spec.model_dump(mode="json")),
+                    "title": spec.title,
+                    "step_count": len(spec.steps),
+                },
                 memory=memory,
             )
             batch.flush()
@@ -259,6 +263,7 @@ class EventStore:
                 payload={
                     "spec_hash": digest(spec.model_dump(mode="json")),
                     "title": spec.title,
+                    "step_count": len(spec.steps),
                     "parent_id": parent_id,
                     "fork_step": request.step,
                     "fork_seq": seq,

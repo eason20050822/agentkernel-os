@@ -56,6 +56,8 @@ class Fleet:
         for key in ("input_tokens", "output_tokens", "cost_nano", "baseline_nano", "saved_tokens"):
             self.usage[key] += event[key]
         self.usage[kind] += 1
+        if kind == "run.created":
+            self.usage["planned_steps"] += data.get("step_count", 0)
         if kind == "llm.completed":
             self.usage[data["tier"]] += 1
         elif kind == "run.recovered":
@@ -105,6 +107,7 @@ class Fleet:
             "tokens_per_s": sum(tokens for _, tokens, _ in self.window),
             "steps_per_s": sum(steps for _, _, steps in self.window),
             "submitted": usage["run.created"],
+            "planned_steps": usage["planned_steps"],
             "completed": usage["run.completed"],
             "failed": usage["run.failed"],
             "steps": usage["step.completed"],

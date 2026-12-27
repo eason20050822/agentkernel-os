@@ -1,0 +1,324 @@
+.chaos-top {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.9fr) minmax(0, 1.95fr);
+  gap: var(--gap);
+  align-items: stretch;
+}
+.bench-control {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.bench-control .panel-head {
+  padding: 0;
+  min-height: unset;
+}
+.bench-control .segmented button {
+  flex: 1;
+}
+.rates {
+  display: grid;
+  gap: 18px;
+  flex: 1;
+}
+.fault-row {
+  display: grid;
+  gap: 9px;
+}
+.fault-row > span {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  color: #c2d0e2;
+}
+.fault-row > span svg {
+  color: var(--muted);
+}
+.fault-row b {
+  margin-left: auto;
+  font: 500 13px var(--mono);
+  color: #d4e4fa;
+}
+.fault-row input {
+  width: 100%;
+  min-height: 12px;
+}
+.bench-control .btn.primary {
+  min-height: 39px;
+}
+.bench-control > p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: -10px;
+  font-size: 11.5px;
+}
+.bench-control > p svg {
+  width: 14px;
+  color: var(--amber);
+}
+.architecture-bench {
+  display: flex;
+  flex-direction: column;
+}
+.architecture-bench .panel-head {
+  padding-block: 19px;
+  border-bottom: 1px solid var(--line);
+}
+.bench-facts {
+  margin: 24px 0 14px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bench-facts > div {
+  display: grid;
+  gap: 6px;
+  padding-inline: clamp(12px, 2vw, 36px);
+}
+.bench-facts > div + div {
+  border-left: 1px solid var(--line);
+}
+.bench-facts small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.bench-facts b {
+  font-size: clamp(19px, 1.8vw, 28px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+}
+.bench-facts em {
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.bench-legend,
+.bench-legend span {
+  display: flex;
+  align-items: center;
+}
+.bench-legend {
+  padding-inline: 23px;
+  margin-block: 15px;
+  gap: 22px;
+  color: #b7c6d8;
+  font-size: 12px;
+}
+.bench-legend span {
+  gap: 7px;
+}
+.bench-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.bench-plot {
+  padding: 0 22px 0 14px;
+  height: 238px;
+  min-height: 212px;
+  flex: 1;
+  font: 400 11px var(--mono);
+}
+.bench-caption {
+  padding: 14px 21px 17px;
+  font-size: 11.5px;
+}
+.bench-ledger .panel-head {
+  padding-bottom: 15px;
+  flex-wrap: wrap;
+}
+.bench-table-wrap {
+  overflow: auto;
+  min-width: 0;
+}
+.bench-table-wrap table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  font: 400 12.5px var(--mono);
+  white-space: nowrap;
+}
+.bench-table-wrap th {
+  font: 580 12px var(--sans);
+}
+.bench-table-wrap td,
+.bench-table-wrap th {
+  padding: 15px 16px;
+  border-block: 1px solid var(--line);
+}
+.bench-table-wrap tr > *:first-child {
+  text-align: left;
+  padding-left: 22px;
+}
+.bench-table-wrap tr > *:last-child {
+  padding-right: 22px;
+}
+.bench-table-wrap thead th {
+  background: #0d1520;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bench-table-wrap tbody tr:last-child {
+  background: #1138314f;
+  color: #82e7d1;
+}
+.bench-table-wrap tbody tr:hover {
+  background: #1a2b3a;
+}
+.bench-table-wrap tbody th {
+  font-size: 13px;
+}
+.bench-memory .panel-head {
+  flex-wrap: wrap;
+}
+.bench-memory-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(410px, 1.15fr);
+  align-items: center;
+  gap: 12px;
+  padding-block: 9px 24px;
+}
+.bench-memory-body .bench-plot {
+  height: 215px;
+}
+.bench-memory-values {
+  padding-right: 22px;
+  display: grid;
+  gap: 14px;
+}
+.bench-memory-values th,
+.bench-memory-values td {
+  padding-inline: 8px;
+}
+.bench-memory-values .bench-table-wrap {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.bench-memory-values .bench-table-wrap tr > *:first-child {
+  padding-left: 14px;
+}
+.bench-memory-values .bench-table-wrap tr > *:last-child {
+  padding-right: 14px;
+}
+.bench-memory-values table {
+  font-size: 12px;
+}
+@media (max-width: 1000px) {
+  .bench-control {
+    padding: 17px;
+  }
+  .bench-plot {
+    padding-inline: 5px 15px;
+  }
+  .bench-facts em {
+    display: none;
+  }
+  .bench-memory-body {
+    grid-template-columns: 1fr;
+  }
+  .bench-memory-values {
+    padding: 12px 17px 0;
+  }
+  .bench-memory-body > div {
+    min-width: 0;
+  }
+  .bench-memory-body .bench-plot {
+    height: 224px;
+  }
+}
+@media (max-width: 850px) {
+  .chaos-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rates {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 28px;
+  }
+}
+@media (max-width: 600px) {
+  .bench-control {
+    padding: 15px;
+    gap: 15px;
+  }
+  .rates {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .fault-row {
+    grid-template-columns: minmax(138px, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 15px;
+  }
+  .fault-row > span {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .fault-row > span svg {
+    width: 13px;
+  }
+  .fault-row b {
+    font-size: 11px;
+  }
+  .bench-facts {
+    margin: 19px 5px 6px;
+  }
+  .bench-facts > div {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .bench-facts small {
+    font-size: 10px;
+  }
+  .bench-facts b {
+    font-size: 17px;
+  }
+  .bench-legend {
+    font-size: 11px;
+    padding-inline: 14px;
+    gap: 16px;
+  }
+  .bench-plot {
+    min-height: 175px;
+    padding-inline: 0 7px;
+  }
+  .bench-memory-body .bench-plot {
+    height: 180px;
+  }
+  .bench-plot .recharts-label {
+    font-size: 9.5px;
+  }
+  .bench-caption {
+    padding: 13px 14px;
+  }
+  .bench-table-wrap th,
+  .bench-table-wrap td {
+    padding: 11px 9px;
+  }
+  .bench-table-wrap tbody th {
+    font-size: 12px;
+  }
+  .bench-table-wrap tr > *:first-child {
+    padding-left: 12px;
+  }
+  .bench-table-wrap table {
+    font-size: 11px;
+  }
+  .bench-memory-values {
+    padding: 9px 12px 0;
+  }
+  .bench-memory-values .bench-table-wrap tr > * {
+    padding-inline: 5px;
+    font-size: 10.5px;
+  }
+  .bench-memory-values .bench-table-wrap tr > *:first-child {
+    padding-left: 6px;
+  }
+  .bench-memory-values .bench-table-wrap tr > *:last-child {
+    padding-right: 6px;
+  }
+}
