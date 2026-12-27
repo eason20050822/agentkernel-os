@@ -91,7 +91,7 @@ def _savings(kernel: Doc, cache: Doc) -> str:
     baseline = kernel["baseline_usd"]
     return f"""### 缓存、断点续传与模型路由
 
-- 缓存命中 **{_pct(kernel["cache_hit_rate"])}**。命中 {kernel["cache_hits"]} / 查询 {kernel["cache_lookups"]}，其中精确匹配 {cache["exact_hits"]} 次，近似匹配 {cache["semantic_hits"]} 次。按缓存回执估算，少用 {saved} token。以计费量加缓存回执量（{used + saved} token）为分母，节省 **{_pct(ratio(saved, used + saved))}**。
+- 缓存命中 **{_pct(kernel["cache_hit_rate"])}**。命中 {kernel["cache_hits"]} / 查询 {kernel["cache_lookups"]}，其中精确匹配 {cache["exact_hits"]} 次，近似匹配 {cache["semantic_hits"]} 次，并发合并 {cache["coalesced_hits"]} 次。按缓存回执估算，少用 {saved} token。以计费量加缓存回执量（{used + saved} token）为分母，节省 **{_pct(ratio(saved, used + saved))}**。
 - 续传节省 **{_pct(kernel["replay_saving"])}**。每次恢复累加已有模型回执的计费 token，估算从头重跑会多用 {replay} token，分母为计费量加估计重算量（{used + replay} token）。多次恢复可重复计入同一回执，缓存回执记零。
 - 仅路由节省 **{_pct(ratio(strong - cost, strong))}**。固定实际计费的输入、输出 token，全部按 strong 计价为 {strong:.9f} USD。节省率为 `1 − cost_usd / 同量全 strong 费用`。
 - 综合节省 **{_pct(kernel["cost_saving"])}**。`baseline_usd` 还计入缓存回执按 strong 折算的费用，共 {baseline:.9f} USD。按 `cost_saving = 1 − cost_usd / baseline_usd` 计算。不同节省率的分母不同，不能相加。"""

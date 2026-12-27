@@ -6,6 +6,7 @@ import asyncio
 import math
 import time
 from dataclasses import dataclass
+from functools import partial
 
 from ..chaos.injector import Injector
 from ..models import RunSpec, Step
@@ -150,6 +151,10 @@ class Effects:
             "saved_tokens": before + after if cached else 0,
         }
 
+    def _mark_wait(self, run_id: str, step: str, tier: str, attempt: int) -> None:
+        with self.store.edit(run_id) as tx:
+            tx.append("cache.wait", step, {"tier": tier, "attempt": attempt})
+
     async def model(
         self,
         run_id: str,
@@ -184,24 +189,49 @@ class Effects:
             )
             start = time.perf_counter()
             try:
-                hit = (
-                    None
-                    if forced
-                    else self.cache.lookup(step.prompt, scope=spec.cache_scope, version=version)
-                )
-                with self.store.edit(run_id) as tx:
-                    tx.append("llm.started", step.key, metadata)
-                    if hit:
-                        tx.append("cache.hit", step.key, {"similarity": hit.similarity})
-                if hit:
-                    # Cache hits must not monopolize a slot or race ahead of
-                    # newly-ready siblings while the live provider would yield.
-                    await asyncio.sleep(0)
-                    answer: Completion = hit.value
-                else:
-                    answer = await self.provider.complete(
-                        request, fault=injector.at(step.key, "llm", attempt)
-                    )
+                async with self.cache.reserve(
+                    step.prompt,
+                    scope=spec.cache_scope,
+                    version=version,
+                    bypass=forced,
+                    on_wait=partial(self._mark_wait, run_id, step.key, route.tier, attempt),
+                ) as reservation:
+                    hit = reservation.hit
+                    if hit is None:
+                        with self.store.edit(run_id) as tx:
+                            tx.append("llm.started", step.key, metadata)
+                        answer = await self.provider.complete(
+                            request, fault=injector.at(step.key, "llm", attempt)
+                        )
+                    else:
+                        answer = hit.value
+                    receipt = {
+                        **metadata,
+                        "model": answer.model,
+                        "output": answer.text,
+                        "cached": bool(hit),
+                        "similarity": hit.similarity if hit else None,
+                        "coalesced": bool(hit and hit.coalesced),
+                    }
+                    # A hit has no external side effect. Its start, lookup and
+                    # receipt can commit together with separate event sequence IDs.
+                    with self.store.edit(run_id) as tx:
+                        if hit:
+                            tx.append("llm.started", step.key, metadata)
+                            tx.append(
+                                "cache.hit",
+                                step.key,
+                                {"similarity": hit.similarity, "coalesced": hit.coalesced},
+                            )
+                        tx.append(
+                            "llm.completed",
+                            step.key,
+                            receipt,
+                            duration_ms=elapsed(start),
+                            **self._usage(route.tier, answer, bool(hit)),
+                        )
+                    if not hit:
+                        reservation.publish(answer)
             except ProviderError as exc:
                 self.router.failure(route)
                 with self.store.edit(run_id) as tx:
@@ -220,26 +250,10 @@ class Effects:
                 self.router.release(route)
                 raise
             if hit:
-                # A cache hit says nothing about the upstream provider's health.
+                # A locally reused result says nothing about upstream health.
                 self.router.release(route)
+                await asyncio.sleep(0)
             else:
                 self.router.success(route)
-            receipt = {
-                **metadata,
-                "model": answer.model,
-                "output": answer.text,
-                "cached": bool(hit),
-                "similarity": hit.similarity if hit else None,
-            }
-            with self.store.edit(run_id) as tx:
-                tx.append(
-                    "llm.completed",
-                    step.key,
-                    receipt,
-                    duration_ms=elapsed(start),
-                    **self._usage(route.tier, answer, bool(hit)),
-                )
-            if not hit:
-                self.cache.put(step.prompt, answer, scope=spec.cache_scope, version=version)
             return receipt
         raise Exhausted("model_attempt_limit")

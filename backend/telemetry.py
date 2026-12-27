@@ -102,13 +102,15 @@ def derive_spans(run: Doc, events: list[Doc]) -> list[Doc]:
             wait = begin(event, "retry", f"retry.{data['phase']}", data["attempt"])
             wait["fault"] = data["reason"]
             children[key] = wait
-        elif kind in {"tool.started", "llm.started", "circuit.open"}:
+        elif kind in {"tool.started", "llm.started", "cache.wait", "circuit.open"}:
             # The next route check or dispatch ends the actual wait, which
             # can differ from the requested backoff under scheduler load.
             if key in children:
                 finish(children.pop(key), event, "ok")
             if kind == "circuit.open":
                 parents[key]["fault"] = "circuit_open"
+            elif kind == "cache.wait":
+                children[key] = begin(event, "cache", "cache.wait", data["attempt"])
             elif kind == "tool.started":
                 children[key] = begin(event, "tool", data["tool"], data["attempt"])
             else:

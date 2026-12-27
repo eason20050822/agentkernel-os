@@ -34,16 +34,17 @@ const flags = {
 }
 type Flag = keyof typeof flags
 const states = { ok: '完成', error: '失败', cancelled: '取消', running: '运行中', inherited: '继承' }
-const kinds = { step: '步骤', tool: '工具', llm: '模型', retry: '重试等待' }
+const kinds = { step: '步骤', tool: '工具', llm: '模型', retry: '重试等待', cache: '并发合并等待' }
 const end = (s: Span) => s.start_ms + s.duration_ms
-const sequence = (s: Span) => (s.kind === 'retry' ? s.start_seq : (s.end_seq ?? s.start_seq))
+const sequence = (s: Span) =>
+  s.kind === 'retry' || s.kind === 'cache' ? s.start_seq : (s.end_seq ?? s.start_seq)
 const reason = (fault?: string | null) => fault && (faultText[fault as Fault] ?? fault)
 const offset = (ms: number) => (ms < 1000 ? ms + ' ms' : ms / 1000 + ' s')
 
 function tone(s: Span) {
   if (s.status === 'inherited' || s.status === 'cancelled') return s.status
   if (s.status === 'error') return 'error'
-  if (s.kind === 'retry' || s.kind === 'tool') return s.kind
+  if (s.kind === 'retry' || s.kind === 'tool' || s.kind === 'cache') return s.kind
   if (s.kind === 'step' && s.attempt > 1) return 'resumed'
   if (s.cached) return 'cache'
   return s.tier ?? 'pending'

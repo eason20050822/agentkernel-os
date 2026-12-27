@@ -116,7 +116,7 @@ export interface Span {
   trace_id: string
   parent_id: string | null
   step: string
-  kind: 'step' | 'tool' | 'llm' | 'retry'
+  kind: 'step' | 'tool' | 'llm' | 'retry' | 'cache'
   name: string
   status: 'ok' | 'error' | 'cancelled' | 'running' | 'inherited'
   start_ms: number

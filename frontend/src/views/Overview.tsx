@@ -229,6 +229,8 @@ const EVENTS: Record<string, [string, string]> = {
   'llm.failed': ['模型异常', 'amber'],
   'llm.completed': ['推理完成', 'blue'],
   'cache.hit': ['缓存命中', 'violet'],
+  'cache.wait': ['并发合并', 'violet'],
+  'memory.excerpt': ['证据摘录', 'blue'],
   'memory.swap_in': ['内存换入', 'violet'],
   'step.completed': ['步骤提交', 'mint'],
 }

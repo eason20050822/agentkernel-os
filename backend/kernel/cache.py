@@ -1,14 +1,16 @@
 """Bounded, process-local lexical similarity cache for a single asyncio loop.
 
-Operations are synchronous. Callers own the values and must include all relevant
-model, evidence and context revisions in the version or scope.
+Lookup and replacement are synchronous. A miss may elect one asynchronous
+producer. Include all model, evidence and context revisions in version or scope.
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from math import isfinite
 from time import monotonic
@@ -101,6 +103,20 @@ def _shingles(text: str) -> frozenset[str]:
 class Hit:
     value: Any
     similarity: float
+    coalesced: bool = False
+
+
+@dataclass(slots=True)
+class Reservation:
+    """An already committed hit, or the exclusive right to fill this key."""
+
+    hit: Hit | None = None
+    _result: Hit | None = None
+
+    def publish(self, value: Any) -> None:
+        if self.hit or self._result:
+            raise RuntimeError("only an unfilled miss can publish")
+        self._result = Hit(value, 1.0, coalesced=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +155,8 @@ class SemanticCache:
         # Constant TTL + monotonic writes give a bounded, sorted expiry queue.
         self._expires: OrderedDict[_Key, float] = OrderedDict()
         self._exact_hits = self._semantic_hits = self._misses = 0
+        self._pending: dict[_Key, asyncio.Future[Hit | None]] = {}
+        self._coalesced = 0
         self._puts = self._expirations = self._evictions = 0
 
     def _expire(self) -> float:
@@ -228,10 +246,56 @@ class SemanticCache:
             del self._expires[evicted]
             self._evictions += 1
 
+    @asynccontextmanager
+    async def reserve(
+        self,
+        query: str,
+        *,
+        scope: str,
+        version: str,
+        bypass: bool = False,
+        on_wait: Callable[[], None] | None = None,
+    ) -> AsyncIterator[Reservation]:
+        """Coalesce identical in-flight requests. Share only after the owner's commit.
+
+        The raw query is part of the flight key. Approximate matches are only
+        used for completed values. A cancelled wait cannot cancel the owner.
+        Failure wakes the other callers to elect a new owner on their own terms.
+        """
+        if bypass:
+            self._misses += 1
+            yield Reservation()
+            return
+        key = (scope, version, query)
+        while pending := self._pending.get(key):
+            if on_wait:
+                on_wait()
+                on_wait = None
+            result = await asyncio.shield(pending)
+            if result is not None:
+                self._coalesced += 1
+                yield Reservation(result)
+                return
+        if hit := self.lookup(query, scope=scope, version=version):
+            yield Reservation(hit)
+            return
+        pending = asyncio.get_running_loop().create_future()
+        self._pending[key] = pending
+        owner = Reservation()
+        committed = None
+        try:
+            yield owner
+            if owner._result is not None:
+                self.put(query, owner._result.value, scope=scope, version=version)
+                committed = owner._result
+        finally:
+            del self._pending[key]
+            pending.set_result(committed)
+
     def snapshot(self) -> dict[str, int | float]:
         """Return current occupancy and cumulative metrics without prompts or values."""
         self._expire()
-        hits = self._exact_hits + self._semantic_hits
+        hits = self._exact_hits + self._semantic_hits + self._coalesced
         lookups = hits + self._misses
         return {
             "size": len(self._entries),
@@ -243,6 +307,8 @@ class SemanticCache:
             "hits": hits,
             "exact_hits": self._exact_hits,
             "semantic_hits": self._semantic_hits,
+            "coalesced_hits": self._coalesced,
+            "in_flight": len(self._pending),
             "misses": self._misses,
             "hit_rate": hits / lookups if lookups else 0.0,
             "evictions": self._evictions,
