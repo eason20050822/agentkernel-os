@@ -74,7 +74,13 @@ def _summarize(page: Page) -> str:
         return text
     width = min(len(text) // 2, 180)
     tail = width // 3
-    excerpt = text[: width - tail] + " … " + text[-tail:]
+    lead, end = text[: width - tail], text[-tail:]
+    # A cut inside an English word must not create a new searchable term.
+    if text[len(lead)].isascii() and text[len(lead)].isalnum():
+        lead = re.sub(r"[A-Za-z0-9]+$", "", lead)
+    if text[-tail - 1].isascii() and text[-tail - 1].isalnum():
+        end = re.sub(r"^[A-Za-z0-9]+", "", end)
+    excerpt = lead.rstrip() + " … " + end.lstrip()
     return excerpt if count_tokens(excerpt) < page.tokens else text
 
 

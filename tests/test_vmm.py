@@ -332,3 +332,10 @@ def test_rolled_back_page_cannot_silently_serve_missing_archive_body(db):
     db.rollback()
     with pytest.raises(ValueError, match="revision"):
         vm.recall("oversized")
+
+
+def test_summary_cuts_do_not_create_spurious_english_search_terms():
+    vm = VMM(4)
+    page = vm.put("clip", "abcdefghij " * 40)
+    assert vm.recall("fghij") == []
+    assert vm.recall("abcdefghij") == [page]
