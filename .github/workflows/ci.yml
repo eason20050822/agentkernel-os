@@ -42,6 +42,7 @@ jobs:
         run: |
           python -m scripts.verify_benchmark
           python -m scripts.verify_recordings
+          python -m scripts.publish_comparisons
 
   frontend:
     name: Node 24 and Chromium

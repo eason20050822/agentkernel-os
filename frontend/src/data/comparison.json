@@ -1,0 +1,1108 @@
+{
+  "revisions": {
+    "baseline": "9f1c37701aba96b3a52f0a959e42e1e66680031e",
+    "candidate": "da31feaecaf3f8aa7cd49fe11668d0134e28f0df"
+  },
+  "profiles": [
+    {
+      "key": "standard",
+      "sha256": "3235048db020767308c049ea6bb759136a10a91e8b13654eccd8304e04001a23",
+      "config": {
+        "tasks": 100,
+        "concurrency": 24,
+        "min_ms": 20,
+        "max_ms": 50,
+        "tool_ms": 3
+      },
+      "pairs": [
+        {
+          "seed": 20261228,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 5013.46,
+            "throughput": 19.780851,
+            "cost_usd": 0.31386385,
+            "tokens": 102001,
+            "cache_hit_rate": 0.708502,
+            "llm_calls": 360,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 4500.652,
+            "throughput": 22.102853,
+            "cost_usd": 0.0933614,
+            "tokens": 28541,
+            "cache_hit_rate": 0.913366,
+            "llm_calls": 105,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20262237,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 4143.707,
+            "throughput": 23.60635,
+            "cost_usd": 0.5324499,
+            "tokens": 155788,
+            "cache_hit_rate": 0.593925,
+            "llm_calls": 508,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 2685.043,
+            "throughput": 37.177245,
+            "cost_usd": 0.07770355,
+            "tokens": 24519,
+            "cache_hit_rate": 0.92403,
+            "llm_calls": 92,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20263246,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 3723.565,
+            "throughput": 26.618978,
+            "cost_usd": 0.5303059,
+            "tokens": 158329,
+            "cache_hit_rate": 0.555115,
+            "llm_calls": 561,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3885.567,
+            "throughput": 25.705966,
+            "cost_usd": 0.0945764,
+            "tokens": 28799,
+            "cache_hit_rate": 0.915493,
+            "llm_calls": 102,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20264255,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 5221.607,
+            "throughput": 19.082964,
+            "cost_usd": 0.30735795,
+            "tokens": 89942,
+            "cache_hit_rate": 0.738037,
+            "llm_calls": 323,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 4374.017,
+            "throughput": 22.743447,
+            "cost_usd": 0.07020365,
+            "tokens": 22718,
+            "cache_hit_rate": 0.928867,
+            "llm_calls": 86,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20265264,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4018.237,
+            "throughput": 24.762187,
+            "cost_usd": 0.3136121,
+            "tokens": 97065,
+            "cache_hit_rate": 0.71601,
+            "llm_calls": 353,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3120.557,
+            "throughput": 31.959969,
+            "cost_usd": 0.0975346,
+            "tokens": 29002,
+            "cache_hit_rate": 0.914121,
+            "llm_calls": 104,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20266273,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 5682.263,
+            "throughput": 17.406648,
+            "cost_usd": 0.4294245,
+            "tokens": 132761,
+            "cache_hit_rate": 0.619696,
+            "llm_calls": 475,
+            "completed": 99
+          },
+          "candidate": {
+            "success_p95": 3852.714,
+            "throughput": 25.938167,
+            "cost_usd": 0.08807715,
+            "tokens": 26993,
+            "cache_hit_rate": 0.920464,
+            "llm_calls": 96,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20267282,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 3983.775,
+            "throughput": 25.01988,
+            "cost_usd": 0.2882921,
+            "tokens": 81907,
+            "cache_hit_rate": 0.766966,
+            "llm_calls": 285,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 2784.319,
+            "throughput": 35.858572,
+            "cost_usd": 0.0862009,
+            "tokens": 26426,
+            "cache_hit_rate": 0.924419,
+            "llm_calls": 91,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20268291,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 5059.113,
+            "throughput": 19.659681,
+            "cost_usd": 0.33100825,
+            "tokens": 97250,
+            "cache_hit_rate": 0.724055,
+            "llm_calls": 343,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 4040.195,
+            "throughput": 24.726123,
+            "cost_usd": 0.09941825,
+            "tokens": 30256,
+            "cache_hit_rate": 0.914735,
+            "llm_calls": 103,
+            "completed": 100
+          }
+        }
+      ],
+      "summary": {
+        "success_p95": {
+          "paired_n": 8,
+          "baseline": 4578.583500000001,
+          "candidate": 3869.1405,
+          "median_delta": -958.2990000000002,
+          "relative_n": 8,
+          "median_delta_pct": -21.240197786253734,
+          "range_pct": [
+            -35.20190978754049,
+            4.350723030214332
+          ],
+          "lower": 7,
+          "higher": 1
+        },
+        "throughput": {
+          "paired_n": 8,
+          "baseline": 21.6936005,
+          "candidate": 25.8220665,
+          "median_delta": 6.132112000000001,
+          "relative_n": 8,
+          "median_delta_pct": 27.4191788969557,
+          "range_pct": [
+            -3.4299288274703854,
+            57.488324116180614
+          ],
+          "lower": 1,
+          "higher": 7
+        },
+        "cost_usd": {
+          "paired_n": 8,
+          "baseline": 0.32243605,
+          "candidate": 0.090719275,
+          "median_delta": -0.23437215,
+          "relative_n": 8,
+          "median_delta_pct": -73.70658279762051,
+          "range_pct": [
+            -85.40641100693229,
+            -68.89960559557491
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "tokens": {
+          "paired_n": 8,
+          "baseline": 99625.5,
+          "candidate": 27767.0,
+          "median_delta": -70761.5,
+          "relative_n": 8,
+          "median_delta_pct": -73.38020092665036,
+          "range_pct": [
+            -84.26130382314427,
+            -67.73657929114727
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "cache_hit_rate": {
+          "paired_n": 8,
+          "baseline": 0.712256,
+          "candidate": 0.9179785,
+          "median_delta": 0.20148749999999999,
+          "relative_n": 8,
+          "median_delta_pct": 28.29191946013909,
+          "range_pct": [
+            20.529332460630577,
+            64.91952118029596
+          ],
+          "lower": 0,
+          "higher": 8
+        },
+        "llm_calls": {
+          "paired_n": 8,
+          "baseline": 356.5,
+          "candidate": 99.0,
+          "median_delta": -252.0,
+          "relative_n": 8,
+          "median_delta_pct": -72.10397316821465,
+          "range_pct": [
+            -81.88976377952756,
+            -68.0701754385965
+          ],
+          "lower": 8,
+          "higher": 0
+        }
+      }
+    },
+    {
+      "key": "compute",
+      "sha256": "0c9573fd9c89d00c754037c8ddabff91e508f32a7da7534a8356d20df3dcb4b7",
+      "config": {
+        "tasks": 100,
+        "concurrency": 24,
+        "min_ms": 0,
+        "max_ms": 0,
+        "tool_ms": 0
+      },
+      "pairs": [
+        {
+          "seed": 20261228,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 3731.439,
+            "throughput": 26.713528,
+            "cost_usd": 0.12758485,
+            "tokens": 44347,
+            "cache_hit_rate": 0.847611,
+            "llm_calls": 185,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 2866.216,
+            "throughput": 34.818653,
+            "cost_usd": 0.0636108,
+            "tokens": 20427,
+            "cache_hit_rate": 0.934548,
+            "llm_calls": 79,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20262237,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 4951.383,
+            "throughput": 20.183423,
+            "cost_usd": 0.1194281,
+            "tokens": 42859,
+            "cache_hit_rate": 0.851882,
+            "llm_calls": 181,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 2737.997,
+            "throughput": 36.498098,
+            "cost_usd": 0.0637951,
+            "tokens": 20764,
+            "cache_hit_rate": 0.933002,
+            "llm_calls": 81,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20263246,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4165.156,
+            "throughput": 23.991395,
+            "cost_usd": 0.1216044,
+            "tokens": 42998,
+            "cache_hit_rate": 0.846596,
+            "llm_calls": 187,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 2480.321,
+            "throughput": 40.263761,
+            "cost_usd": 0.06167965,
+            "tokens": 20078,
+            "cache_hit_rate": 0.932231,
+            "llm_calls": 82,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20264255,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 2702.433,
+            "throughput": 36.622723,
+            "cost_usd": 0.113256,
+            "tokens": 38801,
+            "cache_hit_rate": 0.865242,
+            "llm_calls": 164,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3359.142,
+            "throughput": 29.70308,
+            "cost_usd": 0.0617824,
+            "tokens": 20517,
+            "cache_hit_rate": 0.934548,
+            "llm_calls": 79,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20265264,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4582.907,
+            "throughput": 21.712529,
+            "cost_usd": 0.20471975,
+            "tokens": 65772,
+            "cache_hit_rate": 0.790717,
+            "llm_calls": 257,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3708.806,
+            "throughput": 26.77932,
+            "cost_usd": 0.0637158,
+            "tokens": 20454,
+            "cache_hit_rate": 0.933775,
+            "llm_calls": 80,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20266273,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 5169.219,
+            "throughput": 19.328698,
+            "cost_usd": 0.11403115,
+            "tokens": 40407,
+            "cache_hit_rate": 0.860197,
+            "llm_calls": 170,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3704.482,
+            "throughput": 26.961586,
+            "cost_usd": 0.0665783,
+            "tokens": 21056,
+            "cache_hit_rate": 0.931462,
+            "llm_calls": 83,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20267282,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4922.4,
+            "throughput": 20.263788,
+            "cost_usd": 0.1336864,
+            "tokens": 44924,
+            "cache_hit_rate": 0.851974,
+            "llm_calls": 180,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3435.662,
+            "throughput": 29.002505,
+            "cost_usd": 0.0616846,
+            "tokens": 20090,
+            "cache_hit_rate": 0.935323,
+            "llm_calls": 78,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20268291,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 3774.961,
+            "throughput": 26.355043,
+            "cost_usd": 0.1221487,
+            "tokens": 42951,
+            "cache_hit_rate": 0.858203,
+            "llm_calls": 172,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3555.501,
+            "throughput": 28.081285,
+            "cost_usd": 0.0638701,
+            "tokens": 21061,
+            "cache_hit_rate": 0.931348,
+            "llm_calls": 83,
+            "completed": 100
+          }
+        }
+      ],
+      "summary": {
+        "success_p95": {
+          "paired_n": 8,
+          "baseline": 4374.0315,
+          "candidate": 3397.402,
+          "median_delta": -1169.419,
+          "relative_n": 8,
+          "median_delta_pct": -25.76156606181202,
+          "range_pct": [
+            -44.702379113068005,
+            24.30065796265808
+          ],
+          "lower": 7,
+          "higher": 1
+        },
+        "throughput": {
+          "paired_n": 8,
+          "baseline": 22.851962,
+          "candidate": 29.3527925,
+          "median_delta": 7.869006499999999,
+          "relative_n": 8,
+          "median_delta_pct": 34.915411953581234,
+          "range_pct": [
+            -18.894397885159986,
+            80.83205212515239
+          ],
+          "lower": 1,
+          "higher": 7
+        },
+        "cost_usd": {
+          "paired_n": 8,
+          "baseline": 0.12187655,
+          "candidate": 0.0636633,
+          "median_delta": -0.059101675,
+          "relative_n": 8,
+          "median_delta_pct": -48.49481514872441,
+          "range_pct": [
+            -68.87657395048596,
+            -41.61393619199666
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "tokens": {
+          "paired_n": 8,
+          "baseline": 42974.5,
+          "candidate": 20485.5,
+          "median_delta": -22507.5,
+          "relative_n": 8,
+          "median_delta_pct": -52.42878546072498,
+          "range_pct": [
+            -68.90166028097062,
+            -47.12249684286487
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "cache_hit_rate": {
+          "paired_n": 8,
+          "baseline": 0.851928,
+          "candidate": 0.9333885,
+          "median_delta": 0.08223449999999999,
+          "relative_n": 8,
+          "median_delta_pct": 9.65274530971304,
+          "range_pct": [
+            8.01001338353895,
+            18.092187217424183
+          ],
+          "lower": 0,
+          "higher": 8
+        },
+        "llm_calls": {
+          "paired_n": 8,
+          "baseline": 180.5,
+          "candidate": 80.5,
+          "median_delta": -101.0,
+          "relative_n": 8,
+          "median_delta_pct": -55.69917570242562,
+          "range_pct": [
+            -68.8715953307393,
+            -51.17647058823529
+          ],
+          "lower": 8,
+          "higher": 0
+        }
+      }
+    },
+    {
+      "key": "network",
+      "sha256": "3527c00f86e674847f82b7da7a39be6b8cd9acb81292648854e4ac83391d471f",
+      "config": {
+        "tasks": 100,
+        "concurrency": 24,
+        "min_ms": 120,
+        "max_ms": 420,
+        "tool_ms": 12
+      },
+      "pairs": [
+        {
+          "seed": 20261228,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 9053.011,
+            "throughput": 10.795123,
+            "cost_usd": 0.53935565,
+            "tokens": 153958,
+            "cache_hit_rate": 0.591673,
+            "llm_calls": 510,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 8941.174,
+            "throughput": 11.179595,
+            "cost_usd": 0.13259685,
+            "tokens": 38777,
+            "cache_hit_rate": 0.888889,
+            "llm_calls": 135,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20262237,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 9995.688,
+            "throughput": 9.602593,
+            "cost_usd": 0.62789045,
+            "tokens": 193954,
+            "cache_hit_rate": 0.479117,
+            "llm_calls": 661,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 8851.975,
+            "throughput": 11.248266,
+            "cost_usd": 0.1407811,
+            "tokens": 40380,
+            "cache_hit_rate": 0.888614,
+            "llm_calls": 135,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20263246,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 9036.796,
+            "throughput": 11.051475,
+            "cost_usd": 0.5740701,
+            "tokens": 175495,
+            "cache_hit_rate": 0.544304,
+            "llm_calls": 576,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 9210.069,
+            "throughput": 10.855584,
+            "cost_usd": 0.14301515,
+            "tokens": 42047,
+            "cache_hit_rate": 0.879409,
+            "llm_calls": 147,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20264255,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 9119.447,
+            "throughput": 10.871828,
+            "cost_usd": 0.5430619,
+            "tokens": 156705,
+            "cache_hit_rate": 0.589314,
+            "llm_calls": 515,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 9136.049,
+            "throughput": 10.72541,
+            "cost_usd": 0.1299004,
+            "tokens": 38148,
+            "cache_hit_rate": 0.891358,
+            "llm_calls": 132,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20265264,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 9402.052,
+            "throughput": 10.514995,
+            "cost_usd": 0.4946764,
+            "tokens": 155840,
+            "cache_hit_rate": 0.583134,
+            "llm_calls": 524,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 9128.649,
+            "throughput": 10.953436,
+            "cost_usd": 0.1430353,
+            "tokens": 41683,
+            "cache_hit_rate": 0.877451,
+            "llm_calls": 150,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20266273,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 8735.709,
+            "throughput": 11.291599,
+            "cost_usd": 0.5714119,
+            "tokens": 159230,
+            "cache_hit_rate": 0.58254,
+            "llm_calls": 526,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 9379.244,
+            "throughput": 10.639431,
+            "cost_usd": 0.14425795,
+            "tokens": 41954,
+            "cache_hit_rate": 0.882305,
+            "llm_calls": 143,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20267282,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 8788.883,
+            "throughput": 11.250894,
+            "cost_usd": 0.48280305,
+            "tokens": 138888,
+            "cache_hit_rate": 0.63395,
+            "llm_calls": 455,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 8398.278,
+            "throughput": 11.649193,
+            "cost_usd": 0.1430983,
+            "tokens": 42302,
+            "cache_hit_rate": 0.886045,
+            "llm_calls": 138,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20268291,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 8769.07,
+            "throughput": 11.168353,
+            "cost_usd": 0.47838705,
+            "tokens": 148897,
+            "cache_hit_rate": 0.593676,
+            "llm_calls": 514,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 8291.011,
+            "throughput": 11.528844,
+            "cost_usd": 0.140393,
+            "tokens": 47175,
+            "cache_hit_rate": 0.868745,
+            "llm_calls": 160,
+            "completed": 100
+          }
+        }
+      ],
+      "summary": {
+        "success_p95": {
+          "paired_n": 8,
+          "baseline": 9044.9035,
+          "candidate": 9034.9115,
+          "median_delta": -192.6199999999999,
+          "relative_n": 8,
+          "median_delta_pct": -2.071632353393521,
+          "range_pct": [
+            -11.44206381791828,
+            7.366717458193728
+          ],
+          "lower": 5,
+          "higher": 3
+        },
+        "throughput": {
+          "paired_n": 8,
+          "baseline": 10.9616515,
+          "candidate": 11.066515500000001,
+          "median_delta": 0.37248150000000013,
+          "relative_n": 8,
+          "median_delta_pct": 3.3839721993741634,
+          "range_pct": [
+            -5.775692176103664,
+            17.137798092661004
+          ],
+          "lower": 3,
+          "higher": 5
+        },
+        "cost_usd": {
+          "paired_n": 8,
+          "baseline": 0.541208775,
+          "candidate": 0.14189812499999999,
+          "median_delta": -0.40996014999999997,
+          "relative_n": 8,
+          "median_delta_pct": -74.92081664559439,
+          "range_pct": [
+            -77.57871615980144,
+            -70.36093703219149
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "tokens": {
+          "paired_n": 8,
+          "baseline": 156272.5,
+          "candidate": 41818.5,
+          "median_delta": -116228.5,
+          "relative_n": 8,
+          "median_delta_pct": -74.23260538442412,
+          "range_pct": [
+            -79.18063045876858,
+            -68.31702452030599
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "cache_hit_rate": {
+          "paired_n": 8,
+          "baseline": 0.5862240000000001,
+          "candidate": 0.8841749999999999,
+          "median_delta": 0.29849050000000005,
+          "relative_n": 8,
+          "median_delta_pct": 50.86254053396992,
+          "range_pct": [
+            39.76575439703447,
+            85.46910253654119
+          ],
+          "lower": 0,
+          "higher": 8
+        },
+        "llm_calls": {
+          "paired_n": 8,
+          "baseline": 519.5,
+          "candidate": 140.5,
+          "median_delta": -379.0,
+          "relative_n": 8,
+          "median_delta_pct": -73.17154998881682,
+          "range_pct": [
+            -79.57639939485628,
+            -68.8715953307393
+          ],
+          "lower": 8,
+          "higher": 0
+        }
+      }
+    },
+    {
+      "key": "burst",
+      "sha256": "d05e9f2a68ccef05ef8d19696fc373b6bca44b0afa62901b3dcd9a97f1da1392",
+      "config": {
+        "tasks": 100,
+        "concurrency": 96,
+        "min_ms": 20,
+        "max_ms": 50,
+        "tool_ms": 3
+      },
+      "pairs": [
+        {
+          "seed": 20261228,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4618.883,
+            "throughput": 21.402874,
+            "cost_usd": 0.5641883,
+            "tokens": 236154,
+            "cache_hit_rate": 0.270769,
+            "llm_calls": 948,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3899.642,
+            "throughput": 25.618987,
+            "cost_usd": 0.17153085,
+            "tokens": 54954,
+            "cache_hit_rate": 0.827191,
+            "llm_calls": 211,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20262237,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 5444.611,
+            "throughput": 18.115581,
+            "cost_usd": 0.70233315,
+            "tokens": 232255,
+            "cache_hit_rate": 0.282946,
+            "llm_calls": 925,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 4951.111,
+            "throughput": 20.163964,
+            "cost_usd": 0.1831783,
+            "tokens": 58544,
+            "cache_hit_rate": 0.817213,
+            "llm_calls": 223,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20263246,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4728.487,
+            "throughput": 20.841144,
+            "cost_usd": 0.7366584,
+            "tokens": 239618,
+            "cache_hit_rate": 0.259259,
+            "llm_calls": 960,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 4478.353,
+            "throughput": 22.319789,
+            "cost_usd": 0.16893055,
+            "tokens": 53751,
+            "cache_hit_rate": 0.828548,
+            "llm_calls": 209,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20264255,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 4558.72,
+            "throughput": 21.866329,
+            "cost_usd": 0.48285585,
+            "tokens": 198746,
+            "cache_hit_rate": 0.362715,
+            "llm_calls": 817,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3675.702,
+            "throughput": 26.78568,
+            "cost_usd": 0.22030145,
+            "tokens": 79720,
+            "cache_hit_rate": 0.76729,
+            "llm_calls": 286,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20265264,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4020.72,
+            "throughput": 24.371674,
+            "cost_usd": 0.6687614,
+            "tokens": 251323,
+            "cache_hit_rate": 0.225535,
+            "llm_calls": 1013,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 5099.956,
+            "throughput": 19.436624,
+            "cost_usd": 0.16983955,
+            "tokens": 55946,
+            "cache_hit_rate": 0.811535,
+            "llm_calls": 232,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20266273,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 5028.369,
+            "throughput": 19.824581,
+            "cost_usd": 0.69221995,
+            "tokens": 228770,
+            "cache_hit_rate": 0.293344,
+            "llm_calls": 913,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3822.915,
+            "throughput": 25.977392,
+            "cost_usd": 0.17454075,
+            "tokens": 54066,
+            "cache_hit_rate": 0.83347,
+            "llm_calls": 203,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20267282,
+          "first": "baseline",
+          "baseline": {
+            "success_p95": 4730.512,
+            "throughput": 20.507664,
+            "cost_usd": 0.81644985,
+            "tokens": 241459,
+            "cache_hit_rate": 0.244977,
+            "llm_calls": 977,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3610.285,
+            "throughput": 27.603521,
+            "cost_usd": 0.17577585,
+            "tokens": 56354,
+            "cache_hit_rate": 0.82541,
+            "llm_calls": 213,
+            "completed": 100
+          }
+        },
+        {
+          "seed": 20268291,
+          "first": "candidate",
+          "baseline": {
+            "success_p95": 4748.782,
+            "throughput": 20.813925,
+            "cost_usd": 0.73218285,
+            "tokens": 232941,
+            "cache_hit_rate": 0.278588,
+            "llm_calls": 940,
+            "completed": 100
+          },
+          "candidate": {
+            "success_p95": 3484.681,
+            "throughput": 28.200717,
+            "cost_usd": 0.16764095,
+            "tokens": 54058,
+            "cache_hit_rate": 0.827614,
+            "llm_calls": 211,
+            "completed": 100
+          }
+        }
+      ],
+      "summary": {
+        "success_p95": {
+          "paired_n": 8,
+          "baseline": 4729.4995,
+          "candidate": 3861.2785,
+          "median_delta": -801.1295,
+          "relative_n": 8,
+          "median_delta_pct": -17.470809425907742,
+          "range_pct": [
+            -26.619478426257515,
+            26.84185916950199
+          ],
+          "lower": 7,
+          "higher": 1
+        },
+        "throughput": {
+          "paired_n": 8,
+          "baseline": 20.8275345,
+          "candidate": 25.7981895,
+          "median_delta": 4.5677319999999995,
+          "relative_n": 8,
+          "median_delta_pct": 21.098098251236195,
+          "range_pct": [
+            -20.24912199301534,
+            35.48966377076886
+          ],
+          "lower": 1,
+          "higher": 7
+        },
+        "cost_usd": {
+          "paired_n": 8,
+          "baseline": 0.69727655,
+          "candidate": 0.17303580000000002,
+          "median_delta": -0.518417025,
+          "relative_n": 8,
+          "median_delta_pct": -74.69461367747465,
+          "range_pct": [
+            -78.47071072399609,
+            -54.37531718834927
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "tokens": {
+          "paired_n": 8,
+          "baseline": 234547.5,
+          "candidate": 55450.0,
+          "median_delta": -180041.5,
+          "relative_n": 8,
+          "median_delta_pct": -76.69531987626513,
+          "range_pct": [
+            -77.73940307890643,
+            -59.88850090064706
+          ],
+          "lower": 8,
+          "higher": 0
+        },
+        "cache_hit_rate": {
+          "paired_n": 8,
+          "baseline": 0.2746785,
+          "candidate": 0.8263005,
+          "median_delta": 0.552724,
+          "relative_n": 8,
+          "median_delta_pct": 201.28573475260512,
+          "range_pct": [
+            111.5407413534042,
+            259.8266344469816
+          ],
+          "lower": 0,
+          "higher": 8
+        },
+        "llm_calls": {
+          "paired_n": 8,
+          "baseline": 944.0,
+          "candidate": 212.0,
+          "median_delta": -733.0,
+          "relative_n": 8,
+          "median_delta_pct": -77.6479037615585,
+          "range_pct": [
+            -78.22916666666666,
+            -64.99388004895961
+          ],
+          "lower": 8,
+          "higher": 0
+        }
+      }
+    }
+  ]
+}
