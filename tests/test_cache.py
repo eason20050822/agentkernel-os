@@ -227,3 +227,46 @@ async def test_shared_cache_on_one_event_loop() -> None:
 
     await asyncio.gather(*(round_trip(i) for i in range(32)))
     assert cache.snapshot()["semantic_hits"] == 32
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("Change the file /tmp/Input.txt", "Change the file /tmp/input.txt"),
+        ("字段 tenantID", "字段 tenantId"),
+        ("主机容量 50 MB", "主机容量 50 Mb"),
+        ("指标吞吐为40Mbps", "指标吞吐为40MBps"),
+        ("筛选状态为已停用", "筛选状态为已启用"),
+        ("将西区切换到东区", "将东区切换到西区"),
+        ("grant role to owner", "revoke role from owner"),
+        ("run green after blue", "run blue after green"),
+        ("do not promote but check", "promote but do not check"),
+    ],
+)
+def test_ordered_content_separates_literal_and_semantic_change(first, second):
+    prefix = "Summarize this incident, keep the same reporting format and attribution. "
+    cache = SemanticCache(threshold=0)
+    cache.put(prefix + first, "old", **NS)
+    assert cache.lookup(prefix + second, **NS) is None
+
+
+def test_keyword_guard_and_courtesy_words_preserve_meaning():
+    cache = SemanticCache()
+    cache.put("authenticated", False, **NS)
+    assert cache.lookup("unauthenticated", **NS) is None
+    cache.put("显示未完成任务的数量", "seven", **NS)
+    assert cache.lookup("请显示未完成任务的数量", **NS).value == "seven"
+    assert cache.lookup("显示已完成任务的数量", **NS) is None
+
+
+def test_eviction_and_expiry_cannot_leave_searchable_secondary_keys():
+    now = 0.0
+    cache = SemanticCache(capacity=4, ttl=3, clock=lambda: now)
+    for i in range(30):
+        cache.put(f"显示上周区域 {i} 的响应延迟", i, **NS)
+    assert len(cache._groups) == 4
+    assert cache.lookup("请显示上周区域 3 的响应延迟", **NS) is None
+    assert cache.lookup("请显示上周区域 29 的响应延迟", **NS).value == 29
+    now = 3
+    assert cache.snapshot()["size"] == 0
+    assert not cache._groups

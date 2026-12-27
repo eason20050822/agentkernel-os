@@ -10,7 +10,7 @@ from typing import Literal
 from dotenv import dotenv_values
 from pydantic import Field, SecretStr, model_validator
 
-from .kernel.cache import SemanticCache
+from .kernel.cache import DEFAULT_THRESHOLD, SemanticCache
 from .kernel.durable import Runtime
 from .kernel.effects import RetryPolicy
 from .kernel.router import Router
@@ -31,7 +31,7 @@ class Settings(Contract):
     sim_min_ms: int = Field(default=160, ge=0, le=60000)
     sim_max_ms: int = Field(default=540, ge=0, le=60000)
     cache_ttl: float = Field(default=300, gt=0)
-    cache_threshold: float = Field(default=0.9, ge=0, le=1)
+    cache_threshold: float = Field(default=DEFAULT_THRESHOLD, ge=0, le=1)
     fast_input_price: float = Field(default=0.15, ge=0)
     fast_output_price: float = Field(default=0.60, ge=0)
     strong_input_price: float = Field(default=2.50, ge=0)

@@ -16,10 +16,30 @@ from typing import Any
 from unicodedata import normalize
 
 _Key = tuple[str, str, str]
+_Group = tuple[str, str, str | None]
+DEFAULT_THRESHOLD = 0.70
 _HAN = r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]"
 _HAN_SPACE = re.compile(rf"(?<={_HAN}) | (?={_HAN})")
-# Restrict negated prompts to exact matches. Moving a negation to a different
-# verb can reverse the instruction even when the number of negations is equal.
+# Preserve case in code, paths, case-sensitive identifiers and measured units.
+# Case folding is useful for natural prose, but "MBps" and "Mbps" differ by 8x.
+_LITERAL = re.compile(
+    r"[/\\_`$=#]|[a-z][A-Z]|[a-zA-Z]\d|\d\s*[A-Za-z°]"
+    r"|变量|字段|函数|类名|列名|服务名|文件|目录|路径|参数名|标识符|键名|表名"
+    r"|(?i:\b(?:path|filename|function|variable|field|column|symbol|identifier|"
+    r"attribute|method|namespace|class|parameter|header|bucket|table|schema|key|branch)\b)"
+)
+_UNIT_GAP = re.compile(
+    r"(?<=\d) (?=(?:[kKMGT]i?[Bb](?:ps)?|[mnμ]?s|[kMG]?Hz|°[FC])(?:\b|[\u3400-\u9fff]))"
+)
+# Only remove outer courtesies. Preserve the order of the substantive request,
+# even when swapping actors or changing an action alters just one trigram.
+_PREFIX = re.compile(
+    r"^(?:请(?:帮我|帮忙|您)?(?!求|款|假|愿|示)|帮我|麻烦(?:您|你)?|劳烦|我想(?:了解|知道)(?:一下)?"
+    r"|(?i:please\b|(?:(?:could|can|would) you|just wondering)\b))[,， ]*"
+)
+_SUFFIX = re.compile(r"(?:[,， ]*(?:谢谢(?:您|你)?|多谢)|[, ]+(?i:please|thanks|thank you))$")
+# Don't fuzzy-match bare negations. Full instructions keep the entire ordered
+# core, so a negation may not move even if its count remains the same.
 _NEGATION = re.compile(
     r"[不未无無否没沒勿莫非别別禁忌免停拒]"
     r"|(?<![a-z])(?:no|not|none|never|nor|neither|nothing|nobody|nowhere|without|"
@@ -49,13 +69,27 @@ def _facts(text: str) -> tuple[str, ...]:
 
 
 def _normalize(query: str) -> str:
-    text = normalize("NFKC", query).casefold().replace("’", "'")
+    text = normalize("NFKC", query).replace("’", "'")
     text = " ".join(text.split()).rstrip(" .!?。")
-    return _HAN_SPACE.sub("", text) if any(c.isalnum() for c in text) else ""
+    if not any(c.isalnum() for c in text):
+        return ""
+    if not _LITERAL.search(text):
+        text = text.casefold()
+    return _UNIT_GAP.sub("", _HAN_SPACE.sub("", text))
+
+
+def _group(key: _Key) -> _Group:
+    scope, version, text = key
+    core = _SUFFIX.sub("", _PREFIX.sub("", text))
+    # Bare lower-case search terms allow typo matching. For full instructions
+    # compare ordered content first; a high Dice score alone is insufficient.
+    if text.isascii() and text.isalpha() and text.islower() and not _NEGATION.search(text):
+        return scope, version, None
+    return scope, version, core
 
 
 def _shingles(text: str) -> frozenset[str]:
-    if len(text) < 4 or _NEGATION.search(text):
+    if len(text) < 4:
         return frozenset()
     return frozenset(text[i : i + 3] for i in range(len(text) - 2))
 
@@ -84,7 +118,7 @@ class SemanticCache:
         self,
         capacity: int = 256,
         ttl: float = 300.0,
-        threshold: float = 0.9,
+        threshold: float = DEFAULT_THRESHOLD,
         clock: Callable[[], float] = monotonic,
     ) -> None:
         if type(capacity) is not int or capacity < 1:
@@ -98,6 +132,7 @@ class SemanticCache:
         self._threshold = threshold
         self._clock = clock
         self._entries: OrderedDict[_Key, _Entry] = OrderedDict()
+        self._groups: dict[_Group, OrderedDict[_Key, None]] = {}
         # Constant TTL + monotonic writes give a bounded, sorted expiry queue.
         self._expires: OrderedDict[_Key, float] = OrderedDict()
         self._exact_hits = self._semantic_hits = self._misses = 0
@@ -110,23 +145,39 @@ class SemanticCache:
             if deadline > now:
                 break
             del self._expires[key]
-            del self._entries[key]
+            self._remove(key)
             self._expirations += 1
         return now
 
+    def _remove(self, key: _Key) -> None:
+        del self._entries[key]
+        group = _group(key)
+        candidates = self._groups[group]
+        del candidates[key]
+        if not candidates:
+            del self._groups[group]
+
     def _nearest(self, key: _Key) -> tuple[_Key, float] | None:
         text = key[2]
-        if self._threshold == 1 or not (grams := _shingles(text)):
+        group = _group(key)
+        candidates = self._groups.get(group)
+        if self._threshold == 1 or not candidates or not (grams := _shingles(text)):
             return None
         facts = _facts(text)
         best = None
         best_score = 0.0
         # Prefer the most recently used entry on a tie.
-        for candidate, entry in reversed(self._entries.items()):
-            if candidate[:2] != key[:2] or entry.facts != facts or not entry.shingles:
+        for candidate in reversed(candidates):
+            entry = self._entries[candidate]
+            if entry.facts != facts or not entry.shingles:
                 continue
             shared = len(grams & entry.shingles)
             score = 2 * shared / (len(grams) + len(entry.shingles))
+            # Standalone keywords lack an ordered phrase to use as a guard.
+            # Keep only close spelling variants, never multi-letter prefixes
+            # such as active/inactive or authenticated/unauthenticated.
+            if group[2] is None and (score < 0.90 or abs(len(candidate[2]) - len(text)) > 1):
+                continue
             # Different strings can have identical sets of trigrams. Do not
             # treat such ambiguous reordering or repetitions as exact hits.
             if best_score < score < 1 and score >= self._threshold:
@@ -149,6 +200,7 @@ class SemanticCache:
             key, score = match
             self._semantic_hits += 1
         self._entries.move_to_end(key)
+        self._groups[_group(key)].move_to_end(key)
         return Hit(self._entries[key].value, score)
 
     def put(self, query: str, value: Any, *, scope: str, version: str) -> None:
@@ -161,11 +213,15 @@ class SemanticCache:
         now = self._expire()
         self._entries[key] = entry
         self._entries.move_to_end(key)
+        group = self._groups.setdefault(_group(key), OrderedDict())
+        group[key] = None
+        group.move_to_end(key)
         self._expires[key] = now + self._ttl
         self._expires.move_to_end(key)
         self._puts += 1
         if len(self._entries) > self._capacity:
-            evicted, _ = self._entries.popitem(last=False)
+            evicted = next(iter(self._entries))
+            self._remove(evicted)
             del self._expires[evicted]
             self._evictions += 1
 
