@@ -208,6 +208,12 @@ class Runtime:
             return None
         if run["status"] != "pending":
             state = self.store.replay(run_id)
+            if "terminal_failure" in state:
+                with self.store.edit(run_id) as tx:
+                    seq = state["terminal_failure"]
+                    reason = tx.event(seq)["payload"]["reason"]
+                    tx.append("run.failed", payload={"reason": reason, "cause_seq": seq})
+                return None
             if state["recoveries"] >= self.retry.recoveries:
                 with self.store.edit(run_id) as tx:
                     tx.append("run.failed", payload={"reason": "recovery_limit"})

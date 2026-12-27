@@ -238,7 +238,7 @@ class Effects:
                     tx.append(
                         "llm.failed",
                         step.key,
-                        {**metadata, "reason": exc.kind},
+                        {**metadata, "reason": exc.kind, "retryable": exc.retryable},
                         duration_ms=elapsed(start),
                         **self._usage(route.tier, exc, False),
                     )

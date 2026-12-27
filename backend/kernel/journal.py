@@ -90,6 +90,11 @@ def apply(state: Doc, event: Doc) -> None:
         elif kind in {"tool.started", "llm.started", "commit.started"}:
             phase = kind.split(".")[0]
             step[f"{phase}_attempt"] = step.get(f"{phase}_attempt", 0) + 1
+        elif kind == "llm.failed" and data.get("retryable") is False:
+            # A supervisor can die before writing run.failed. Remember the first
+            # permanent refusal even if another worker is still draining. Older
+            # records have no retryability flag and retain their original hash.
+            state.setdefault("terminal_failure", seq)
         elif kind in {"tool.completed", "llm.completed"}:
             phase = kind.split(".")[0]
             if phase in step:
