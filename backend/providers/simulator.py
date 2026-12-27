@@ -77,7 +77,8 @@ _DEFAULT = _Guide(
 
 
 def _guide(text: str) -> _Guide:
-    if re.search(r"数据仓库|数仓|同步|分区|水位|ETL|CDC", text, re.I):
+    # 水位 alone also describes GPU memory and connection-pool utilization.
+    if re.search(r"数据仓库|数仓|同步|分区|(?:源端|目标端|数据)水位|ETL|CDC", text, re.I):
         return _SYNC
     if re.search(r"推理|显存|首包|批量|GPU|batch|token", text, re.I):
         return _QUEUE
