@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, apiRoot, readTrace, recording } from './data'
+import { api, ApiError, apiRoot, readTrace, recording } from './data'
+import { finalStatus } from './traceUtils'
 import type { ActivityEvent, Fleet, Mode, RunSummary, Sample, SchedulerInfo, Trace, View } from './types'
 
 export type Navigate = (view: View, run?: string, step?: string, seq?: number) => void
@@ -89,74 +90,114 @@ export function useFleet(mode: Mode) {
 export function useTrace(mode: Mode, id: string) {
   const [trace, setTrace] = useState<Trace>()
   const [error, setError] = useState('')
+  const [reconnecting, setReconnecting] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
+    const path = '/runs/' + encodeURIComponent(id)
     let events: EventSource | undefined
     let timer = 0
+    let watchdog = 0
     let active = false
     let dirty = false
+    let stopped = false
+    let failures = 0
     setError('')
+    setReconnecting(false)
     setTrace(undefined)
     if (!id) return () => controller.abort()
+
+    function closeStream() {
+      const current = events
+      events = undefined
+      current?.close()
+      clearTimeout(watchdog)
+    }
+    function stop() {
+      stopped = true
+      closeStream()
+      clearTimeout(timer)
+    }
+    function schedule(ms: number) {
+      // One pending read per run. A burst of spans should not starve the timer.
+      if (stopped || timer) return
+      timer = window.setTimeout(() => {
+        timer = 0
+        void refresh()
+      }, ms)
+    }
+    function retry() {
+      closeStream()
+      setReconnecting(true)
+      schedule(Math.min(5000, 500 * 2 ** Math.min(failures++, 4)))
+    }
+    function follow(head: number) {
+      // The journal snapshot is authoritative. Ignore any queued events from
+      // a stale connection and resume after the newest *read* sequence.
+      if (!events) {
+        const stream = new EventSource(apiRoot + path + '/events?after=' + head)
+        events = stream
+        stream.onmessage = () => {
+          if (events === stream) schedule(100)
+        }
+        stream.addEventListener('end', () => {
+          if (events !== stream) return
+          closeStream()
+          clearTimeout(timer)
+          timer = 0
+          void refresh()
+        })
+        stream.onerror = () => {
+          if (events === stream) retry()
+        }
+      }
+      // Some proxies silently drop an idle stream. A slow read-only fallback
+      // prevents a completed or cancelled run from staying live forever.
+      clearTimeout(watchdog)
+      watchdog = window.setTimeout(() => schedule(0), 5000)
+    }
+
     async function refresh() {
+      if (stopped) return
       if (active) {
         dirty = true
         return
       }
       active = true
       try {
-        const data =
-          mode === 'live'
-            ? await api<Trace>('/runs/' + encodeURIComponent(id), { signal })
-            : await readTrace(id)
-        if (signal.aborted) return
+        const data = mode === 'live' ? await api<Trace>(path, { signal }) : await readTrace(id)
+        if (stopped) return
         setTrace(data)
         setError('')
-        const finished = ['completed', 'cancelled', 'failed'].includes(data.status)
-        if (finished) {
-          events?.close()
-        } else if (!events && mode === 'live') {
-          events = new EventSource(
-            apiRoot + '/runs/' + encodeURIComponent(id) + '/events?after=' + data.head_seq,
-          )
-          events.onmessage = () => {
-            if (!timer)
-              timer = window.setTimeout(() => {
-                timer = 0
-                void refresh()
-              }, 100)
-          }
-          events.addEventListener('end', () => {
-            events?.close()
-            void refresh()
-          })
-          events.onerror = () => {
-            if (!timer)
-              timer = window.setTimeout(() => {
-                timer = 0
-                void refresh()
-              }, 1500)
-          }
-        }
+        setReconnecting(false)
+        failures = 0
+        if (mode === 'replay' || finalStatus(data)) stop()
+        else follow(data.head_seq)
       } catch (e) {
-        if (!signal.aborted) setError(e instanceof Error ? e.message : '轨迹读取失败')
+        if (stopped) return
+        const permanent = e instanceof ApiError && e.status < 500 && ![408, 429].includes(e.status)
+        if (mode === 'live' && !permanent) {
+          retry()
+        } else {
+          stop()
+          setReconnecting(false)
+          setError(e instanceof Error ? e.message : '轨迹读取失败')
+        }
       } finally {
         active = false
-        if (dirty && !signal.aborted) {
+        if (dirty && !stopped) {
           dirty = false
-          void refresh()
+          schedule(0)
         }
       }
     }
     void refresh()
     return () => {
+      stop()
       controller.abort()
-      events?.close()
-      clearTimeout(timer)
     }
   }, [mode, id])
-  return { trace: trace?.run_id === id ? trace : undefined, error }
+  return { trace: trace?.run_id === id ? trace : undefined, error, reconnecting }
 }
 
 export function useReplay(active: boolean) {

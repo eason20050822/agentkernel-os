@@ -47,7 +47,7 @@ export default function App() {
   const view = route.view
   const isTask = view === 'fork' || view === 'trace'
   const id = route.run || lastId || fleet?.runs[0]?.run_id || ''
-  const { trace, error } = useTrace(mode, isTask ? id : '')
+  const { trace, error, reconnecting } = useTrace(mode, isTask ? id : '')
   const close = () => open(null)
   const pick = () => open('pick')
   const start = () => open(mode === 'live' ? 'start' : 'pick')
@@ -139,6 +139,12 @@ export default function App() {
           <div className="failure-note" role="alert">
             <ServerOff size={18} />
             本机内核未连接，正在重试。<button onClick={() => open('mode')}>查看启动说明</button>
+          </div>
+        )}
+        {isTask && !failed && reconnecting && (
+          <div className="failure-note" role="status">
+            <ServerOff size={18} />
+            轨迹连接中断，正在从最近的事件继续同步。
           </div>
         )}
         <Suspense

@@ -17,17 +17,31 @@ export async function readTrace(id: string): Promise<Trace> {
   return JSON.parse(await loader())
 }
 
+export class ApiError extends Error {
+  readonly status: number
+  constructor(status: number, detail: string) {
+    super(detail)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!localHost) throw new Error('请先从本机工作台连接内核')
+  const timeout = AbortSignal.timeout(12000)
   const response = await fetch(apiRoot + path, {
     ...init,
     headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
-    signal: init.signal ?? AbortSignal.timeout(12000),
+    signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
   })
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail
-    if (typeof detail === 'string' && detail.length < 160) throw new Error(detail)
-    throw new Error('内核请求失败 · HTTP ' + response.status)
+    throw new ApiError(
+      response.status,
+      typeof detail === 'string' && detail.length < 160
+        ? detail
+        : '内核请求失败 · HTTP ' + response.status,
+    )
   }
   return response.json()
 }
