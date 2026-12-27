@@ -44,6 +44,7 @@ Set-Location agentkernel-os
 脚本管理项目内的 `.venv`、前端依赖和生产构建。默认打开[本机控制台](http://127.0.0.1:5173/?local=1#/overview)，[API 文档](http://127.0.0.1:8000/docs)列出完整请求结构。按 Ctrl+C 停止。若端口占用，可用 `.\start_local.ps1 -ApiPort 8100 -WebPort 5174`。其他系统可在仓库根目录运行 `python3 -m scripts.serve`。
 
 - 已有构建时，`.\start_local.ps1 -SkipInstall` 直接启动。修改前端源码或录制数据后请重新构建。
+- 仅需离线演示时，在安装了前端依赖的仓库根目录运行 `npm --prefix frontend run standalone`，双击 `artifacts/AgentKernel-OS.html`。该文件内嵌四个面板、字体、图标和所有录制，支持断网打开。运行 `npm --prefix frontend run test:standalone` 可用 Playwright 验收。
 - `.\start_local.ps1 -SmokeTest` 使用临时数据库、强制模拟器，验证前端资源、SSE 和最终回放后退出。需先完成首次安装和构建。
 - 在本机「新建运行」中选择支付网关、推理服务或数据仓库，保留演示故障。等任务完成，选中带工具的步骤，修改观测值并分叉。新分支有独立的运行 ID，父分支仍可核对。
 
