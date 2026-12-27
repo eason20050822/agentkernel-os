@@ -8,6 +8,7 @@ outbox, so a disconnect between commit and delivery cannot lose an event.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import threading
 import time
@@ -53,18 +54,30 @@ class WriteBatch:
         self.db = store.db
         self.run_id = row["run_id"]
         self._projection = row["state"]
-        self.state = json.loads(self._projection)
-        self._status = self.state["status"]
+        self._state = json.loads(self._projection)
+        self._open = True
+        self._initial_head = row["head_seq"]
+        self._accounted_changes = self.db.total_changes
         self.head_seq = row["head_seq"]
         self.head_hash = row["head_hash"]
         self.updated_ms = row["updated_ms"]
         self._next = self.db.execute("SELECT COALESCE(MAX(seq_id), 0)+1 FROM events").fetchone()[0]
 
+    @property
+    def state(self) -> Doc:
+        """Read a detached view. Only applying an event may mutate the projection."""
+        return json.loads(self._projection)
+
+    def _check_open(self) -> None:
+        if not self._open or not self.db.in_transaction:
+            raise IntegrityError("closed or failed write batch")
+
     def event(self, seq_id: int) -> Doc:
         return self.store.event(self.run_id, seq_id)
 
     def memory(self) -> VMM:
-        image = self.store.read_image(self.state["memory"])
+        self._check_open()
+        image = self.store.read_image(self._state["memory"])
         return VMM.restore(image, connection=self.db)
 
     def append(
@@ -81,6 +94,12 @@ class WriteBatch:
         saved_tokens: int = 0,
         memory: VMM | None = None,
     ) -> Doc:
+        self._check_open()
+        # Fail closed: even if the caller catches an exception from apply(),
+        # serialization or a later INSERT, it cannot commit a partial fold.
+        self._open = False
+        if duration_ms < 0 or not math.isfinite(duration_ms):
+            raise ValueError("invalid event duration")
         data = dict(payload or {})
         if "memory_hash" in data or "checkpoint_hash" in data:
             raise ValueError("snapshot digests are reserved")
@@ -90,6 +109,8 @@ class WriteBatch:
             data["checkpoint_hash"] = digest_json(checkpoint)
         image = None
         if memory is not None:
+            if memory.namespace != self.run_id:
+                raise ValueError("memory belongs to a different run")
             image = encode(memory.dump(portable=False))
             data["memory_hash"] = digest_json(image)
             data["memory"] = memory.stats()
@@ -110,11 +131,10 @@ class WriteBatch:
             "payload": data,
             "prev_hash": self.head_hash,
         }
-        apply(self.state, record)
+        apply(self._state, record)
         # Serialize once per event. The same bytes back the event hash, the next
         # input checkpoint and the materialized run row at transaction commit.
-        self._projection = encode(self.state)
-        self._status = self.state["status"]
+        self._projection = encode(self._state)
         record["state_hash"] = digest_json(self._projection)
         record["event_hash"] = digest(record)
         self.db.execute(
@@ -136,15 +156,29 @@ class WriteBatch:
         self.head_hash = record["event_hash"]
         self.updated_ms = record["at_ms"]
         self._next += 1
+        # Each append writes one event, occasionally a checkpoint and an
+        # image. L3 writes may precede intervening eviction events. They must
+        # be covered by a subsequent image before this transaction can end.
+        if image is not None:
+            self._accounted_changes = self.db.total_changes
+        else:
+            self._accounted_changes += 1 + int(checkpoint is not None)
+        self._open = True
         return record
 
     def flush(self) -> None:
+        self._check_open()
+        self._open = False
+        if self._accounted_changes != self.db.total_changes:
+            raise IntegrityError("uncommitted changes without a memory snapshot")
+        if self.head_seq == self._initial_head:
+            return
         self.db.execute(
             """UPDATE runs SET state=?, status=?, head_seq=?, head_hash=?, updated_ms=?
                WHERE run_id=?""",
             (
                 self._projection,
-                self._status,
+                self._state["status"],
                 self.head_seq,
                 self.head_hash,
                 self.updated_ms,
@@ -210,9 +244,11 @@ class EventStore:
             if row is None:
                 raise MissingRun(run_id)
             batch = WriteBatch(self, row)
-            yield batch
-            if batch.head_seq != row["head_seq"]:
+            try:
+                yield batch
                 batch.flush()
+            finally:
+                batch._open = False
 
     def _insert(
         self,

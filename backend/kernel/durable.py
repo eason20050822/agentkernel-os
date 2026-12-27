@@ -51,10 +51,10 @@ class Execution:
 
     def _prepare(self, step: Step) -> tuple[Doc, str, dict[str, str]]:
         with self.store.edit(self.run_id) as tx:
-            info = tx.state["steps"].get(step.key, {})
+            steps = tx.state["steps"]
+            info = steps.get(step.key, {})
             inputs = {
-                key: tx.event(tx.state["steps"][key]["completed"])["payload"]["output"]
-                for key in step.deps
+                key: tx.event(steps[key]["completed"])["payload"]["output"] for key in step.deps
             }
             if "start" in info:
                 context = tx.event(info["start"])["payload"]["context"]
@@ -219,13 +219,14 @@ class Runtime:
                     tx.append("run.failed", payload={"reason": "recovery_limit"})
                 return None
         with self.store.edit(run_id) as tx:
-            steps = tx.state["steps"]
+            state = tx.state
+            steps = state["steps"]
             completed = {
                 k: tx.event(v["completed"])["payload"]["output"]
                 for k, v in steps.items()
                 if "completed" in v
             }
-            if tx.state["status"] == "pending":
+            if state["status"] == "pending":
                 tx.append("run.started", payload={"inherited": len(completed)})
             else:
                 receipts = [tx.event(v["llm"]) for v in steps.values() if "llm" in v]
@@ -262,7 +263,8 @@ class Runtime:
                 return
             else:
                 with self.store.edit(run_id) as tx:
-                    if any("completed" not in tx.state["steps"].get(s.key, {}) for s in spec.steps):
+                    steps = tx.state["steps"]
+                    if any("completed" not in steps.get(s.key, {}) for s in spec.steps):
                         raise IntegrityError("DAG finished with uncommitted steps")
                     tx.append("run.completed", payload={"steps": len(spec.steps)})
                 return
