@@ -17,7 +17,17 @@ from pathlib import Path
 from uuid import uuid4
 
 from ..models import ForkRequest, RunSpec
-from .journal import FINAL, GENESIS, Doc, IntegrityError, apply, digest, empty_state, encode
+from .journal import (
+    FINAL,
+    GENESIS,
+    Doc,
+    IntegrityError,
+    apply,
+    digest,
+    digest_json,
+    empty_state,
+    encode,
+)
 from .vmm import VMM
 
 
@@ -42,7 +52,9 @@ class WriteBatch:
         self.store = store
         self.db = store.db
         self.run_id = row["run_id"]
-        self.state = json.loads(row["state"])
+        self._projection = row["state"]
+        self.state = json.loads(self._projection)
+        self._status = self.state["status"]
         self.head_seq = row["head_seq"]
         self.head_hash = row["head_hash"]
         self.updated_ms = row["updated_ms"]
@@ -74,12 +86,12 @@ class WriteBatch:
             raise ValueError("snapshot digests are reserved")
         checkpoint = None
         if kind == "step.started":
-            checkpoint = encode(self.state)
-            data["checkpoint_hash"] = digest(self.state)
+            checkpoint = self._projection
+            data["checkpoint_hash"] = digest_json(checkpoint)
         image = None
         if memory is not None:
-            image = memory.dump(portable=False)
-            data["memory_hash"] = digest(image)
+            image = encode(memory.dump(portable=False))
+            data["memory_hash"] = digest_json(image)
             data["memory"] = memory.stats()
         # BEGIN IMMEDIATE holds the SQLite write lock, including MAX()+1.
         seq = self._next
@@ -99,7 +111,11 @@ class WriteBatch:
             "prev_hash": self.head_hash,
         }
         apply(self.state, record)
-        record["state_hash"] = digest(self.state)
+        # Serialize once per event. The same bytes back the event hash, the next
+        # input checkpoint and the materialized run row at transaction commit.
+        self._projection = encode(self.state)
+        self._status = self.state["status"]
+        record["state_hash"] = digest_json(self._projection)
         record["event_hash"] = digest(record)
         self.db.execute(
             """INSERT INTO events
@@ -111,7 +127,7 @@ class WriteBatch:
             {**record, "payload": encode(data)},
         )
         if image is not None:
-            self.db.execute("INSERT INTO memory_images VALUES (?, ?)", (seq, encode(image)))
+            self.db.execute("INSERT INTO memory_images VALUES (?, ?)", (seq, image))
         if checkpoint is not None:
             self.db.execute(
                 "INSERT INTO checkpoints VALUES (?, ?, ?, ?)", (seq, self.run_id, step, checkpoint)
@@ -127,8 +143,8 @@ class WriteBatch:
             """UPDATE runs SET state=?, status=?, head_seq=?, head_hash=?, updated_ms=?
                WHERE run_id=?""",
             (
-                encode(self.state),
-                self.state["status"],
+                self._projection,
+                self._status,
                 self.head_seq,
                 self.head_hash,
                 self.updated_ms,
@@ -187,9 +203,16 @@ class EventStore:
     @contextmanager
     def edit(self, run_id: str) -> Iterator[WriteBatch]:
         with self._transaction():
-            batch = WriteBatch(self, self._row(run_id))
+            row = self.db.execute(
+                "SELECT run_id, state, head_seq, head_hash, updated_ms FROM runs WHERE run_id=?",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                raise MissingRun(run_id)
+            batch = WriteBatch(self, row)
             yield batch
-            batch.flush()
+            if batch.head_seq != row["head_seq"]:
+                batch.flush()
 
     def _insert(
         self,
@@ -337,9 +360,9 @@ class EventStore:
             row = self.db.execute(
                 "SELECT image FROM memory_images WHERE seq_id=?", (pointer["seq_id"],)
             ).fetchone()
-            if row is None or digest(image := json.loads(row[0])) != pointer["hash"]:
+            if row is None or digest_json(row[0]) != pointer["hash"]:
                 raise IntegrityError("corrupt memory image")
-            return image
+            return json.loads(row[0])
 
     def checkpoint(self, run_id: str, step: str) -> tuple[int, Doc]:
         with self._lock:
@@ -348,11 +371,10 @@ class EventStore:
             ).fetchone()
             if row is None:
                 raise ValueError(f"no input checkpoint for {step}")
-            state = json.loads(row["state"])
             data = self.event(run_id, row["seq_id"])["payload"]
-            if digest(state) != data["checkpoint_hash"]:
+            if digest_json(row["state"]) != data["checkpoint_hash"]:
                 raise IntegrityError("corrupt input checkpoint")
-            return row["seq_id"], state
+            return row["seq_id"], json.loads(row["state"])
 
     def replay(self, run_id: str, *, through: int | None = None) -> Doc:
         """Fold the immutable log without I/O to any model or tool."""

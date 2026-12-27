@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from backend.chaos.injector import Injector
-from backend.kernel.journal import IntegrityError
+from backend.kernel.journal import IntegrityError, digest, digest_json, encode
 from backend.kernel.store import EventStore, MissingRun
 from backend.models import FaultRates, ForkRequest, Injection, RunSpec, Step
 
@@ -111,6 +111,39 @@ def test_multiple_connections_serialize_sequences(tmp_path):
         assert len(set(ids)) == 40
         assert [x["seq_id"] for x in one.events()] == list(range(1, 41))
         assert one.pending() == two.pending()
+
+
+def test_canonical_image_bytes_are_the_bytes_that_were_hashed():
+    sample = {"z": ["中文", 3.0, None], "a": {"emoji": "🧠", "ratio": 2e-5}}
+    expected = json.dumps(
+        sample, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    assert encode(sample) == expected
+    assert digest_json(expected) == digest(sample)
+    with EventStore() as store:
+        rid = store.create(workflow())
+        write_prefix(store, rid)
+        image = store.db.execute(
+            "SELECT image FROM memory_images ORDER BY seq_id DESC LIMIT 1"
+        ).fetchone()[0]
+        state = store.replay(rid)
+        assert digest_json(image) == state["memory"]["hash"]
+        assert encode(state) == store.db.execute("SELECT state FROM runs").fetchone()[0]
+        for seq, raw in store.db.execute("SELECT seq_id, state FROM checkpoints"):
+            assert digest_json(raw) == store.event(rid, seq)["payload"]["checkpoint_hash"]
+            assert raw == encode(store.replay(rid, through=seq - 1))
+
+
+def test_read_only_batches_do_not_publish_mutations_without_events():
+    with EventStore() as store:
+        with pytest.raises(MissingRun), store.edit("missing"):
+            pytest.fail("invalid run must fail before yielding")
+        rid = store.create(workflow())
+        before = store.db.total_changes
+        with store.edit(rid) as tx:
+            tx.state["status"] = "completed"
+        assert store.db.total_changes == before
+        assert store.replay(rid)["status"] == "pending"
 
 
 def test_guarded_transitions_and_lookups():

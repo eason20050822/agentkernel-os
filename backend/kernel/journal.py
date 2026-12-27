@@ -28,14 +28,22 @@ class IntegrityError(RuntimeError):
     """A stored event, memory snapshot, or projection did not verify."""
 
 
+_ENCODER = json.JSONEncoder(
+    ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+)
+
+
 def encode(document: Any) -> str:
-    return json.dumps(
-        document, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
+    return _ENCODER.encode(document)
+
+
+def digest_json(encoded: str) -> str:
+    """Hash the exact canonical JSON string used for the SQLite write."""
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def digest(document: Any) -> str:
-    return hashlib.sha256(encode(document).encode("utf-8")).hexdigest()
+    return digest_json(encode(document))
 
 
 def empty_state() -> Doc:
