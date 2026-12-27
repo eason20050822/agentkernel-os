@@ -492,7 +492,8 @@ def _markdown(document: str, data: dict) -> None:
         _require(fragment in body, f"Markdown: expected {fragment!r} before appendix")
 
 
-def _load(path: Path) -> dict:
+def parse_report(source: str | bytes, *, name: str) -> dict:
+    """Reject ambiguous or non-finite data in a raw report or comparison archive."""
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -507,7 +508,7 @@ def _load(path: Path) -> dict:
 
     try:
         obj = json.loads(
-            path.read_text(encoding="utf-8"),
+            source,
             object_pairs_hook=unique,
             parse_constant=finite,
             parse_float=finite,
@@ -515,14 +516,15 @@ def _load(path: Path) -> dict:
         _require(isinstance(obj, dict), "expected a JSON object")
         return obj
     except ValueError as exc:
-        raise ValueError(f"{path}: {exc}") from exc
+        raise ValueError(f"{name}: {exc}") from exc
 
 
-def verify(output_dir: Path | None = None) -> str:
-    raw, public, markdown = (
-        ROOT / name if output_dir is None else output_dir / Path(name).name for name in FILES
-    )
-    data = _load(raw)
+def _load(path: Path) -> dict:
+    return parse_report(path.read_bytes(), name=str(path))
+
+
+def verify_trials(data: dict) -> None:
+    """Recalculate every runner's roll-up and check the audit and VMM evidence."""
     config = data["config"]
     _require(data["version"] in ("v1", "v2"), "unsupported benchmark version")
     _counts("config", config, "tasks", "concurrency", "seed", "recoveries")
@@ -534,6 +536,15 @@ def verify(output_dir: Path | None = None) -> str:
         _runner(summary, data["trials"][summary["key"]], config)
     _audit(data, data["runners"][-1])
     _memory(data)
+
+
+def verify(output_dir: Path | None = None) -> str:
+    raw, public, markdown = (
+        ROOT / name if output_dir is None else output_dir / Path(name).name for name in FILES
+    )
+    data = _load(raw)
+    verify_trials(data)
+    config = data["config"]
     _same(public.name, _load(public), {k: v for k, v in data.items() if k != "trials"})
     _markdown(markdown.read_text(encoding="utf-8"), data)
     return (
