@@ -300,7 +300,7 @@ export function TraceView({ mode, trace, step, seq, onPick }: Props) {
           {map ? (
             <DagGraph trace={trace} selected={selected} onSelect={choose} />
           ) : (
-            <Waterfall trace={trace} selected={selected} onSelect={choose} />
+            <Waterfall trace={trace} selected={selected} selectedSeq={seq} onSelect={choose} />
           )}
         </section>
         <div className="trace-bottom">

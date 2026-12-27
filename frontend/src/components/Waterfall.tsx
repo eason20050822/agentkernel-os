@@ -1,4 +1,13 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -6,6 +15,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  Focus,
   GitFork,
   Maximize,
   Minus,
@@ -22,6 +32,7 @@ import './Waterfall.css'
 interface Props {
   trace: Trace
   selected: string
+  selectedSeq?: number
   onSelect: (step: string, seq?: number) => void
 }
 
@@ -36,10 +47,17 @@ type Flag = keyof typeof flags
 const states = { ok: '完成', error: '失败', cancelled: '取消', running: '运行中', inherited: '继承' }
 const kinds = { step: '步骤', tool: '工具', llm: '模型', retry: '重试等待', cache: '并发合并等待' }
 const end = (s: Span) => s.start_ms + s.duration_ms
+const midpoint = (s: Span) => s.start_ms + s.duration_ms / 2
 const sequence = (s: Span) =>
   s.kind === 'retry' || s.kind === 'cache' ? s.start_seq : (s.end_seq ?? s.start_seq)
 const reason = (fault?: string | null) => fault && (faultText[fault as Fault] ?? fault)
 const offset = (ms: number) => (ms < 1000 ? ms + ' ms' : ms / 1000 + ' s')
+const elapsed = (ms: number) =>
+  ms >= 3600000
+    ? Math.floor(ms / 3600000) + 'h ' + (Math.floor(ms / 60000) % 60) + 'm'
+    : ms >= 60000
+      ? Math.floor(ms / 60000) + 'm ' + (Math.floor(ms / 1000) % 60) + 's'
+      : duration(ms)
 
 function tone(s: Span) {
   if (s.status === 'inherited' || s.status === 'cancelled') return s.status
@@ -101,17 +119,137 @@ function buildTimeline(trace: Trace) {
     if (!events.has(kind)) events.set(kind, [])
     events.get(kind)!.push(e)
   }
-  return { lanes, children, total }
+  const failed = new Map<number, Span>()
+  for (const s of trace.spans) {
+    if (s.status === 'error' && byKey.has(s.step)) failed.set(sequence(s), s)
+  }
+  return {
+    lanes,
+    children,
+    total,
+    failures: [...failed.values()].sort((a, b) => sequence(a) - sequence(b)),
+  }
 }
 
-function ruler(total: number, width: number) {
+function selectedCall(trace: Trace, key: string, event?: JournalEvent) {
+  if (!event) return
+  const seq = event.seq_id
+  const calls = trace.spans.filter((s) => s.step === key)
+  if (event.kind === 'run.crashed')
+    return calls.findLast((s) => s.kind === 'step' && s.status === 'error' && s.start_seq <= seq)
+  if (event.kind === 'run.recovered') return calls.find((s) => s.kind === 'step' && s.start_seq >= seq)
+  // The same sequence can finish a retry wait and start the next call.
+  return (
+    calls.findLast((s) => sequence(s) === seq) ??
+    calls.findLast((s) => s.start_seq === seq) ??
+    calls.findLast((s) => s.start_seq < seq && (s.end_seq == null || seq < s.end_seq))
+  )
+}
+
+function focusRow(label: HTMLButtonElement) {
+  // Focusing the sticky name normally scrolls the time axis underneath it.
+  label.focus({ preventScroll: true })
+  label.closest('.wf-row')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+function ruler(total: number, width: number, zoom: number, page: number) {
   if (total === 0) return [0]
-  const target = total / Math.max(1, Math.floor(width / 78))
+  const gap = Math.max(78, offset(total).length * 8 + 16)
+  const target = total / Math.max(1, Math.floor(width / gap))
   const unit = 10 ** Math.floor(Math.log10(target))
   const every = Math.max(1, [1, 2, 5, 10].find((n) => n * unit >= target)! * unit)
+  // Keep the two endpoints and one screen of overscan on either side.
+  const first = Math.max(1, Math.floor(((page - 1) * total) / zoom / every))
+  const until = Math.min(total, ((page + 2) * total) / zoom)
   const ticks = [0]
-  for (let ms = every; ms < total && ((total - ms) * width) / total > 82; ms += every) ticks.push(ms)
+  for (let ms = first * every; ms < until && ((total - ms) * width) / total > gap; ms += every)
+    ticks.push(ms)
   return [...ticks, total]
+}
+
+function useScale(total: number, focusMs: number) {
+  const view = useRef<HTMLDivElement>(null)
+  const scale = useRef<HTMLDivElement>(null)
+  const center = useRef(0)
+  const [zoom, setZoom] = useState(1)
+  const [width, setWidth] = useState(800)
+  const [page, setPage] = useState(0)
+  const maxZoom = Math.min(1024, Math.max(1, 2 ** Math.floor(Math.log2(total || 1))))
+
+  const moveTo = useCallback(
+    (ms: number) => {
+      view.current!.scrollLeft = Math.round(
+        scale.current!.getBoundingClientRect().width * (ms / (total || 1) - 0.5 / zoom),
+      )
+    },
+    [total, zoom],
+  )
+
+  useLayoutEffect(() => {
+    const viewport = view.current!
+    const track = scale.current!
+    let size = 0
+    function remember() {
+      if (!size || size !== track.getBoundingClientRect().width) return
+      const left = viewport.scrollLeft / size
+      center.current = (left + 0.5 / zoom) * total
+      setPage(Math.floor(left * zoom))
+    }
+    function resize() {
+      size = track.getBoundingClientRect().width
+      setWidth(size)
+      moveTo(center.current)
+      remember()
+    }
+    function wheel(e: WheelEvent) {
+      // Leave normal scrolling, trackpad pinch and browser zoom untouched.
+      if (
+        !e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        !e.deltaY ||
+        !(e.target as Element).closest('.wf-track')
+      )
+        return
+      e.preventDefault()
+      const next = e.deltaY < 0 ? Math.min(maxZoom, zoom * 2) : Math.max(1, zoom / 2)
+      if (!size || next === zoom) return
+      const time = (e.clientX - track.getBoundingClientRect().left) / size
+      const fraction = (time - viewport.scrollLeft / size) * zoom
+      center.current = total * (time + (0.5 - fraction) / next)
+      setZoom(next)
+    }
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(track)
+    viewport.addEventListener('scroll', remember)
+    viewport.addEventListener('wheel', wheel, { passive: false })
+    return () => {
+      observer.disconnect()
+      viewport.removeEventListener('scroll', remember)
+      viewport.removeEventListener('wheel', wheel)
+    }
+  }, [total, zoom, maxZoom, moveTo])
+
+  function magnify(value: number, target?: number) {
+    const next = Math.max(1, Math.min(maxZoom, value))
+    if (next === zoom && target == null) return
+    const left = view.current!.scrollLeft / (scale.current!.getBoundingClientRect().width || 1)
+    center.current = target ?? (zoom === 1 ? focusMs : (left + 0.5 / zoom) * total)
+    if (next === zoom) moveTo(center.current)
+    setZoom(next)
+  }
+
+  return {
+    view,
+    scale,
+    zoom,
+    maxZoom,
+    magnify,
+    moveTo,
+    compact: width < 120,
+    ticks: ruler(total, width, zoom, page),
+  }
 }
 
 interface Tip {
@@ -142,59 +280,89 @@ export function Waterfall(props: Props) {
   return <Timeline key={props.trace.run_id} {...props} />
 }
 
-function Timeline({ trace, selected, onSelect }: Props) {
-  const { lanes, children, total } = useMemo(() => buildTimeline(trace), [trace])
+function Timeline({ trace, selected, selectedSeq = 0, onSelect }: Props) {
+  const { lanes, children, total, failures } = useMemo(() => buildTimeline(trace), [trace])
   const [open, setOpen] = useState<string[]>([])
-  const [zoom, setZoom] = useState(1)
-  const [width, setWidth] = useState(800)
   const [tip, setTip] = useState<Tip>()
-  const view = useRef<HTMLDivElement>(null)
-  const scale = useRef<HTMLDivElement>(null)
-  const anchor = useRef<number | null>(null)
+  const pendingFocus = useRef(false)
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
   const expandable = lanes.filter((lane) => lane.details.length).map((lane) => lane.step.key)
   const expanded = expandable.length > 0 && expandable.every((key) => open.includes(key))
-  const ticks = ruler(total, width)
   const pct = (ms: number) => (100 * ms) / (total || 1) + '%'
-  const focus = lanes.find((lane) => lane.step.key === selected)?.parents.at(-1)
-  const center = focus ? (focus.start_ms + focus.duration_ms / 2) / (total || 1) : 0.5
+  const event = selectedSeq ? trace.events.find((e) => e.seq_id === selectedSeq) : undefined
+  const active = selectedCall(trace, selected, event)
+  const focus = active ?? lanes.find((lane) => lane.step.key === selected)?.parents.at(-1)
+  const focusMs = event && !active ? event.at_ms - trace.created_ms : focus ? midpoint(focus) : total / 2
+  const { view, scale, zoom, maxZoom, magnify, moveTo, compact, ticks } = useScale(total, focusMs)
+  const detail = !!active && active.kind !== 'step'
+  const showDetail = detail && open.includes(selected)
 
   useLayoutEffect(() => {
-    const track = scale.current!
-    const observer = new ResizeObserver(() => setWidth(track.clientWidth))
-    observer.observe(track)
-    return () => observer.disconnect()
-  }, [])
+    if (detail) setOpen((keys) => (keys.includes(selected) ? keys : [...keys, selected]))
+  }, [detail, selected, selectedSeq])
 
-  useLayoutEffect(() => {
+  const revealSelection = useEffectEvent(() => {
     const viewport = view.current!
     const size = scale.current!.clientWidth
-    viewport.scrollLeft = (anchor.current ?? center) * size - size / (2 * zoom)
-    anchor.current = null
-    const current = viewport.querySelector<HTMLElement>('.wf-current')
+    const left = (viewport.scrollLeft / (size || 1)) * total
+    const right = left + total / zoom
+    // Leave an already visible bar under the pointer for the second click.
+    if (
+      zoom > 1 &&
+      (active ? end(active) < left || active.start_ms > right : focusMs < left || focusMs > right)
+    )
+      moveTo(focusMs)
+    const current = viewport.querySelector<HTMLElement>(
+      showDetail ? '.wf-detail.wf-selected' : '.wf-current',
+    )
     if (current) {
-      const top = current.offsetTop - 32
+      const top = current.offsetTop - scale.current!.parentElement!.offsetHeight
       const bottom = current.offsetTop + current.offsetHeight - viewport.clientHeight
       if (top < viewport.scrollTop) viewport.scrollTop = top
       else if (bottom > viewport.scrollTop) viewport.scrollTop = bottom
+      if (pendingFocus.current && (!detail || showDetail)) {
+        pendingFocus.current = false
+        focusRow(current.querySelector<HTMLButtonElement>('.wf-name')!)
+      }
     }
-  }, [zoom, selected, center])
+  })
+  // A live snapshot can change durations without changing the selection.
+  // Keep the user's pan position until they choose another event.
+  useLayoutEffect(() => {
+    revealSelection()
+  }, [selected, selectedSeq, showDetail])
 
   useEffect(() => {
     const clear = () => setTip(undefined)
+    clear()
     window.addEventListener('scroll', clear, true)
     window.addEventListener('resize', clear)
     return () => {
       window.removeEventListener('scroll', clear, true)
       window.removeEventListener('resize', clear)
     }
-  }, [])
+  }, [zoom])
 
-  function magnify(value: number) {
-    if (value < 1 || value > 16 || value === zoom) return
-    if (zoom > 1) anchor.current = view.current!.scrollLeft / scale.current!.clientWidth + 0.5 / zoom
+  function focusCall(s: Span, select = false) {
     setTip(undefined)
-    setZoom(value)
+    const fit = 2 ** Math.floor(Math.log2((total * 0.85) / Math.max(1, s.duration_ms)))
+    magnify(fit, midpoint(s))
+    if (s.kind !== 'step' && !open.includes(s.step)) setOpen([...open, s.step])
+    if (select && selectedSeq !== sequence(s)) onSelect(s.step, sequence(s))
+  }
+
+  function nextFailure(previous = false) {
+    const s = previous
+      ? (failures.findLast((s) => sequence(s) < selectedSeq) ?? failures.at(-1))
+      : (failures.find((s) => sequence(s) > selectedSeq) ?? failures[0])
+    if (!s) return
+    pendingFocus.current = selectedSeq !== sequence(s) || (s.kind !== 'step' && !showDetail)
+    focusCall(s, true)
+  }
+
+  function pointedCall(target: EventTarget) {
+    const id = (target as Element).closest<HTMLElement>('[data-span]')?.dataset.span
+    return id ? trace.spans.find((s) => s.span_id === id) : undefined
   }
 
   function pan(e: ReactPointerEvent<HTMLDivElement>) {
@@ -208,9 +376,9 @@ function Timeline({ trace, selected, onSelect }: Props) {
     if (from.moved) e.currentTarget.scrollLeft = from.left + from.x - e.clientX
   }
 
-  function keyboard(e: KeyboardEvent<HTMLDivElement>) {
+  function keyboard(e: KeyboardEvent<HTMLElement>) {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const viewport = e.currentTarget
+    const viewport = view.current!
     switch (e.key) {
       case 'Escape':
         setTip(undefined)
@@ -225,16 +393,38 @@ function Timeline({ trace, selected, onSelect }: Props) {
       case '-':
         magnify(zoom / 2)
         break
+      case 'f':
+      case 'F': {
+        const s = (e.target as Element).closest('.wf-current .wf-name') ? focus : pointedCall(e.target)
+        if (s) focusCall(s, s !== active)
+        else if (focus) focusCall(focus)
+        break
+      }
+      case 'n':
+      case 'N':
+        if (!failures.length) return
+        nextFailure(e.shiftKey)
+        break
       case 'ArrowRight':
       case 'ArrowLeft':
-        viewport.scrollLeft += ((e.key === 'ArrowLeft' ? -1 : 1) * viewport.clientWidth) / 4
+        viewport.scrollLeft +=
+          ((e.key === 'ArrowLeft' ? -1 : 1) * scale.current!.clientWidth) / (4 * zoom)
         break
+      case 'Home':
+      case 'End':
       case 'ArrowDown':
       case 'ArrowUp': {
         const labels = [...viewport.querySelectorAll<HTMLButtonElement>('.wf-name')]
         const index = labels.findIndex((label) => label.closest('.wf-row')?.contains(e.target as Node))
-        const next = index < 0 ? 0 : index + (e.key === 'ArrowDown' ? 1 : -1)
-        labels[next]?.focus()
+        const next =
+          e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? labels.length - 1
+              : index < 0
+                ? 0
+                : index + (e.key === 'ArrowDown' ? 1 : -1)
+        if (labels[next]) focusRow(labels[next])
         break
       }
       default:
@@ -273,6 +463,8 @@ function Timeline({ trace, selected, onSelect }: Props) {
         key={s.span_id}
         type="button"
         className={'wf-block wf-' + tone(s) + ' wf-state-' + s.status}
+        data-span={s.span_id}
+        aria-current={s === active && (!detail || s.kind !== 'step') ? 'true' : undefined}
         style={{ left: pct(s.start_ms), width: pct(s.duration_ms) }}
         {...inspect(title, spanLines(s))}
         onClick={() => onSelect(s.step, sequence(s))}
@@ -320,13 +512,13 @@ function Timeline({ trace, selected, onSelect }: Props) {
   )
   const statuses = new Set(trace.spans.map((s) => s.status))
   return (
-    <section className="wf-root" aria-label="执行时间线">
+    <section className="wf-root" aria-label="执行时间线" onKeyDown={keyboard}>
       <div className="wf-head">
         <div className="wf-title">
           <ChartNoAxesGantt size={18} aria-hidden="true" />
           <h3>执行时间线</h3>
           <span>
-            {trace.spans.length} spans · {duration(total)}
+            {trace.spans.length} spans · {elapsed(total)}
           </span>
         </div>
         <div className="wf-tools">
@@ -338,6 +530,18 @@ function Timeline({ trace, selected, onSelect }: Props) {
           >
             {expanded ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
             {expanded ? '全部收起' : '全部展开'}
+          </button>
+          <button
+            type="button"
+            className="wf-focus"
+            aria-label="聚焦所选调用"
+            aria-keyshortcuts="F"
+            title="聚焦所选调用 (F)"
+            disabled={!focus}
+            onClick={() => focus && focusCall(focus)}
+          >
+            <Focus size={15} />
+            聚焦
           </button>
           <div className="wf-zoom">
             <button
@@ -354,7 +558,7 @@ function Timeline({ trace, selected, onSelect }: Props) {
               type="button"
               aria-label="放大时间线"
               title="放大 (+)"
-              disabled={zoom === 16}
+              disabled={zoom === maxZoom}
               onClick={() => magnify(zoom * 2)}
             >
               <Plus size={14} />
@@ -378,12 +582,16 @@ function Timeline({ trace, selected, onSelect }: Props) {
         role="region"
         tabIndex={0}
         aria-label="步骤耗时图，上下键浏览步骤，左右键平移，使用加减键缩放"
-        onKeyDown={keyboard}
+        aria-description="Home 和 End 跳到首尾，回车选择，F 聚焦，0 复位。N 定位下一个失败调用，Shift+N 返回上一个。"
+        onDoubleClick={(e) => {
+          const s = pointedCall(e.target)
+          if (s) focusCall(s, true)
+        }}
         onPointerDown={(e) => {
           drag.current = null
           if (
             zoom > 1 &&
-            e.pointerType === 'mouse' &&
+            e.pointerType !== 'touch' &&
             e.button === 0 &&
             (e.target as Element).closest('.wf-track')
           ) {
@@ -410,8 +618,8 @@ function Timeline({ trace, selected, onSelect }: Props) {
             <div className="wf-left">步骤名称</div>
             <div ref={scale} className="wf-track">
               {ticks.map((ms) => (
-                <span key={ms} style={{ left: pct(ms) }}>
-                  {offset(ms)}
+                <span key={ms} style={{ left: pct(ms) }} title={compact ? offset(ms) : undefined}>
+                  {compact && ms >= 60000 ? elapsed(ms) : offset(ms)}
                 </span>
               ))}
             </div>
@@ -423,14 +631,14 @@ function Timeline({ trace, selected, onSelect }: Props) {
             const key = step.key
             const isOpen = open.includes(key)
             const current = key === selected
-            const active = parents.reduce((sum, s) => sum + s.duration_ms, 0)
+            const spent = parents.reduce((sum, s) => sum + s.duration_ms, 0)
             const last = parents.at(-1)
             const lines = [
               step.agent + '  ·  ' + key,
               last
                 ? [
                     states[last.status],
-                    '执行 ' + duration(active),
+                    '执行 ' + duration(spent),
                     last.tier,
                     parents.length > 1 && parents.length + ' 次尝试',
                   ]
@@ -459,6 +667,7 @@ function Timeline({ trace, selected, onSelect }: Props) {
                     <button
                       type="button"
                       className="wf-name"
+                      data-span={last?.span_id}
                       aria-pressed={current}
                       {...inspect(step.label, lines)}
                       onClick={() => onSelect(key)}
@@ -488,15 +697,19 @@ function Timeline({ trace, selected, onSelect }: Props) {
                       </Fragment>
                     ))}
                   </div>
-                  <div className="wf-time">{last ? duration(active) : '—'}</div>
+                  <div className="wf-time">{last ? elapsed(spent) : '—'}</div>
                 </div>
                 {isOpen &&
                   details.map((s) => (
-                    <div className="wf-row wf-detail" key={s.span_id}>
+                    <div
+                      className={'wf-row wf-detail' + (s === active ? ' wf-selected' : '')}
+                      key={s.span_id}
+                    >
                       <div className="wf-left">
                         <button
                           type="button"
                           className="wf-name"
+                          data-span={s.span_id}
                           {...inspect(kinds[s.kind] + ' · ' + s.name, spanLines(s))}
                           onClick={() => onSelect(key, sequence(s))}
                         >
@@ -509,7 +722,7 @@ function Timeline({ trace, selected, onSelect }: Props) {
                         </button>
                       </div>
                       <div className="wf-track">{bar(s, true)}</div>
-                      <div className="wf-time">{duration(s.duration_ms)}</div>
+                      <div className="wf-time">{elapsed(s.duration_ms)}</div>
                     </div>
                   ))}
               </Fragment>
@@ -530,11 +743,20 @@ function Timeline({ trace, selected, onSelect }: Props) {
           <i className="wf-dot wf-tool" />
           工具
         </span>
-        {statuses.has('error') && (
-          <span>
+        {failures.length > 0 && (
+          <button
+            type="button"
+            className="wf-failure"
+            title="下一个失败调用 (N)，上一个 (Shift+N)"
+            aria-label="下一个失败调用"
+            aria-description={'共 ' + failures.length + ' 个失败调用'}
+            aria-keyshortcuts="N Shift+N"
+            onClick={(e) => nextFailure(e.shiftKey)}
+          >
             <i className="wf-dot wf-error" />
-            失败
-          </span>
+            失败 {failures.length}
+            <ChevronRight size={13} />
+          </button>
         )}
         {statuses.has('running') && (
           <span>
@@ -557,7 +779,12 @@ function Timeline({ trace, selected, onSelect }: Props) {
             </span>
           )
         })}
-        {zoom > 1 && <span className="wf-hint">横向拖动或滚动</span>}
+        <span className="wf-hint wf-keyboard">
+          {zoom > 1 ? '拖动平移 · 0 复位' : '双击或按 F 聚焦'}
+          {' · Alt + 滚轮缩放'}
+          {failures.length > 0 && ' · N 下个失败'}
+        </span>
+        <span className="wf-hint wf-touch">{zoom > 1 ? '左右滑动平移' : '点选调用后可聚焦'}</span>
       </div>
       {tip &&
         createPortal(

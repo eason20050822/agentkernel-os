@@ -46,6 +46,7 @@
 }
 .wf-tools {
   gap: 8px;
+  flex-wrap: wrap;
   font-size: 12px;
   color: #c2cfe1;
 }
@@ -72,7 +73,8 @@
   height: 28px;
   justify-content: center;
 }
-.wf-tools .wf-expand {
+.wf-tools .wf-expand,
+.wf-tools .wf-focus {
   padding-inline: 8px;
   gap: 6px;
 }
@@ -88,7 +90,7 @@
 }
 .wf-zoom span {
   text-align: center;
-  width: 36px;
+  width: 42px;
   font: 500 12px var(--mono);
 }
 .wf-tools button:hover:enabled,
@@ -115,6 +117,12 @@
   user-select: none;
 }
 
+/* Sticky labels are already visible. Reserving the name column again makes
+   WebKit scroll the time axis after the newly focused label is painted. */
+.wf-viewport:has(.wf-left :focus) {
+  scroll-padding-inline: 0;
+}
+
 .wf-sheet {
   position: relative;
   width: calc(100% + var(--wf-plot) * var(--wf-grow));
@@ -136,10 +144,13 @@
   --wf-bg: #162333;
 }
 .wf-row.wf-current,
-.wf-row.wf-current:is(:hover, :focus-within) {
+.wf-row.wf-current:is(:hover, :focus-within),
+.wf-row.wf-selected,
+.wf-row.wf-selected:is(:hover, :focus-within) {
   --wf-bg: #132e32;
 }
-.wf-row.wf-current .wf-left {
+.wf-row.wf-current .wf-left,
+.wf-row.wf-selected .wf-left {
   box-shadow: inset 3px 0 var(--mint);
 }
 .wf-current .wf-name,
@@ -232,7 +243,7 @@
 }
 .wf-toggle,
 .wf-flag {
-  flex: 0 0 23px;
+  flex: 0 0 24px;
   height: 25px;
   justify-content: center;
 }
@@ -396,6 +407,10 @@
   width: 4px;
   background: var(--red);
 }
+.wf-block[aria-current='true'] .wf-strip {
+  outline: 1px solid #eff6ff;
+  outline-offset: 2px;
+}
 
 .wf-retry .wf-strip,
 .wf-slice.wf-retry,
@@ -456,12 +471,28 @@
   gap: 6px;
   white-space: nowrap;
 }
+.wf-key .wf-failure {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  gap: 5px;
+  padding-inline: 5px;
+  color: var(--red);
+  background: #fb758710;
+}
+.wf-key .wf-failure:hover {
+  background: #fb758728;
+}
 .wf-key svg {
   color: var(--wf-tone);
 }
 .wf-key .wf-hint {
   margin-left: auto;
   color: var(--muted);
+  white-space: normal;
+}
+.wf-key .wf-touch {
+  display: none;
 }
 
 .wf-tip {
@@ -530,7 +561,11 @@
   .wf-zoom {
     margin-left: auto;
   }
-  .wf-tools .wf-expand {
+  .wf-tools {
+    gap: 5px;
+  }
+  .wf-tools .wf-expand,
+  .wf-tools .wf-focus {
     padding-inline: 2px 7px;
   }
   .wf-viewport {
@@ -562,7 +597,7 @@
   }
   .wf-flag {
     flex: 0 0 24px;
-    height: 23px;
+    height: 24px;
   }
   .wf-detail .wf-left {
     padding-left: 15px;
@@ -580,6 +615,28 @@
   }
   .wf-key .wf-hint {
     margin-left: 0;
+  }
+}
+
+@container wf (max-width: 330px) {
+  .wf-tools .wf-expand svg,
+  .wf-tools .wf-focus svg {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .wf-tools button,
+  .wf-zoom button,
+  .wf-key .wf-failure {
+    min-width: 32px;
+    min-height: 34px;
+  }
+  .wf-key .wf-keyboard {
+    display: none;
+  }
+  .wf-key .wf-touch {
+    display: flex;
   }
 }
 
