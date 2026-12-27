@@ -10,15 +10,11 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections import Counter
-from dataclasses import asdict, dataclass
-from math import log1p
-from unicodedata import normalize
+from dataclasses import dataclass
 
+from .retrieval import TermIndex
 from .tokens import count_tokens
 
-_CJK = re.compile(r"([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
-_WORD = re.compile(r"[^\W_]+")
 _METRICS = {
     "evict": "evictions",
     "swap_in": "swap_ins",
@@ -68,7 +64,7 @@ def _page(key: str, text: str, importance: float, pinned: bool) -> Page:
 
 
 def _summarize(page: Page) -> str:
-    """Keep the lead and conclusion, reserving full-text search for omitted terms."""
+    """Keep the lead and conclusion. The term index also covers omitted content."""
     text = " ".join(page.text.split())
     if page.tokens <= 24:
         return text
@@ -82,44 +78,6 @@ def _summarize(page: Page) -> str:
         end = re.sub(r"^[A-Za-z0-9]+", "", end)
     excerpt = lead.rstrip() + " … " + end.lstrip()
     return excerpt if count_tokens(excerpt) < page.tokens else text
-
-
-def _terms(text: str, *, query: bool = False) -> list[str]:
-    """Index Han characters and overlapping bigrams alongside case-folded words."""
-    terms = []
-    for i, run in enumerate(_CJK.split(normalize("NFKC", text).casefold())):
-        if i % 2 == 0:
-            terms.extend(_WORD.findall(run))
-        else:
-            if not query or len(run) == 1:
-                terms.extend(run)
-            terms.extend(run[j : j + 2] for j in range(len(run) - 1))
-    return terms
-
-
-def _rank(terms: list[str], docs: dict[str, str]) -> list[str]:
-    """BM25 (k1=1.2, b=0.75), with stable term accumulation and tie-breaking."""
-    postings = {}
-    df = Counter()
-    total = 0
-    for key, text in docs.items():
-        words = _terms(text)
-        total += len(words)
-        matches = Counter(words)
-        overlap = {term: matches[term] for term in terms if term in matches}
-        if overlap:
-            df.update(overlap.keys())
-            postings[key] = (len(words), overlap)
-    if not postings:
-        return []
-    n = len(docs)
-    avg = total / n
-    idf = {word: log1p((n - freq + 0.5) / (freq + 0.5)) for word, freq in df.items()}
-    scores = {}
-    for key, (length, overlap) in postings.items():
-        norm = 1.2 * (0.25 + 0.75 * length / avg)
-        scores[key] = sum(idf[t] * f * 2.2 / (f + norm) for t, f in overlap.items())
-    return sorted(scores, key=lambda key: (-scores[key], key))
 
 
 class _Archive:
@@ -238,6 +196,7 @@ class VMM:
         self.namespace = namespace
         self._clock = 0
         self._frames: dict[str, _Frame] = {}
+        self._index: TermIndex | None = None
         self._events: list[dict] = []
         self._counts = dict.fromkeys(_METRICS.values(), 0)
         self._archive = _Archive(connection, namespace)
@@ -324,31 +283,34 @@ class VMM:
             self._archive.entries.pop(key, None)
         else:
             self._archive.write(page)
+        if self._index is not None:
+            self._index.add(page.key, page.text)
         self._clock += 1
         self._frames.pop(key, None)
         if not self._admit(page):
             self._record("swap_out", key, tokens=page.tokens, source="input", target="l2")
         return page
 
-    def recall(self, query: str, k: int = 1) -> list[Page]:
+    def _build_index(self) -> TermIndex:
+        """Index full terms once per view. A summary hit cannot mask a better cold page."""
+        index = TermIndex()
+        for key, frame in self._frames.items():
+            index.add(key, frame.page.text)
+        for key, entry in self._archive.entries.items():
+            if key not in self._frames:
+                body = entry.summary if entry.tokens <= 24 else self._archive.read(key).text
+                index.add(key, body)
+        return index
+
+    def recall(self, query: str, k: int = 1, *, allowed: set[str] | None = None) -> list[Page]:
         """Return whole matched pages, even when they cannot fit alongside the pins."""
         if not isinstance(query, str) or type(k) is not int:
             raise ValueError("query must be a string and k must be an integer")
         if k <= 0:
             return []
-        terms = sorted(set(_terms(query, query=True)))
-        cold = {key: e for key, e in self._archive.entries.items() if key not in self._frames}
-        docs = {key: f.page.text for key, f in self._frames.items()}
-        docs.update((key, e.summary) for key, e in cold.items())
-        ranked = _rank(terms, docs) if terms else []
-        if terms and len(ranked) < k:
-            found = set(ranked)
-            fallback = {
-                key: self._archive.read(key).text
-                for key, e in cold.items()
-                if e.summary_tokens < e.tokens and key not in found
-            }
-            ranked.extend(_rank(terms, fallback))
+        if self._index is None:
+            self._index = self._build_index()
+        ranked = self._index.rank(query, allowed)
         if not ranked:
             self._record("miss", "")
             return []
@@ -377,6 +339,10 @@ class VMM:
         pages = (f.page for f in self._frames.values())
         ordered = sorted(pages, key=lambda p: (p.key != "system", not p.pinned))
         return "\n".join(p.text for p in ordered)
+
+    def resident_pages(self) -> dict[str, Page]:
+        """A detached mapping of immutable pages, without dumping the full archive."""
+        return {key: frame.page for key, frame in self._frames.items()}
 
     def stats(self) -> dict:
         """Hit rate is per page request (an empty result is one miss).
@@ -418,7 +384,23 @@ class VMM:
             "policy": self.policy,
             "namespace": self.namespace,
             "clock": self._clock,
-            "frames": [asdict(frame) for frame in self._frames.values()],
+            # Frame members are scalars. Avoid recursively deep-copying every
+            # field while still detaching both mutable levels of the snapshot.
+            "frames": [
+                {
+                    "loaded": f.loaded,
+                    "touched": f.touched,
+                    "hits": f.hits,
+                    "page": {
+                        "key": f.page.key,
+                        "tokens": f.page.tokens,
+                        "text": f.page.text,
+                        "importance": f.page.importance,
+                        "pinned": f.page.pinned,
+                    },
+                }
+                for f in self._frames.values()
+            ],
             "archive": archive,
             "portable": portable,
             "counts": self._counts.copy(),

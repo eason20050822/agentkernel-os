@@ -68,16 +68,14 @@ class Execution:
                 )
                 return info, context, inputs
             memory = tx.memory()
-            recalled = memory.recall(step.recall) if step.recall else []
             # A concurrent sibling cannot become an undeclared data dependency.
-            resident = {
-                item["page"]["key"]: item["page"]["text"]
-                for item in memory.dump(portable=False)["frames"]
-            }
+            visible = {f"step.{key}" for key in self.ancestors[step.key]}
+            recalled = memory.recall(step.recall, allowed=visible) if step.recall else []
+            resident = memory.resident_pages()
             context = "\n".join(
-                [resident["system"]]
+                [resident["system"].text]
                 + [
-                    resident[f"step.{key}"]
+                    resident[f"step.{key}"].text
                     for key in self.steps
                     if key in self.ancestors[step.key] and f"step.{key}" in resident
                 ]
