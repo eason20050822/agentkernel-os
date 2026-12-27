@@ -69,18 +69,15 @@ class Execution:
                 return info, context, inputs
             memory = tx.memory()
             # A concurrent sibling cannot become an undeclared data dependency.
-            visible = {f"step.{key}" for key in self.ancestors[step.key]}
-            recalled = memory.recall(step.recall, allowed=visible) if step.recall else []
-            resident = memory.resident_pages()
-            context = "\n".join(
-                [resident["system"].text]
-                + [
-                    resident[f"step.{key}"].text
-                    for key in self.steps
-                    if key in self.ancestors[step.key] and f"step.{key}" in resident
-                ]
-            )
+            visible = [f"step.{key}" for key in self.steps if key in self.ancestors[step.key]]
+            recalled = memory.recall(step.recall, allowed=set(visible)) if step.recall else []
+            window = memory.window(step.recall, recalled[0] if recalled else None, order=visible)
+            context = window.text
             transitions = memory.drain_events()
+            if window.excerpt_key:
+                transitions.append(
+                    {"kind": "excerpt", "key": window.excerpt_key, "tokens": window.excerpt_tokens}
+                )
             tx.append(
                 "step.started",
                 step.key,

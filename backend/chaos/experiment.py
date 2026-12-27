@@ -164,7 +164,7 @@ async def run_experiment(
     specs = workload(config)
     report: Doc = {
         "schema": 1,
-        "version": "v1",
+        "version": "v2",
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "config": config.model_dump(mode="json"),
         "steps": len(specs[0].steps),

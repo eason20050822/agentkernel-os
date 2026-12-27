@@ -52,7 +52,7 @@ _STATS = (
     "l2_tokens",
     "l2_original_tokens",
 )
-_MEASURES = ("probes", "resident", "recalled", "cold_recalled", "retained")
+_MEASURES = ("probes", "resident", "recalled", "cold_recalled", "retained", "visible")
 
 
 @dataclass(frozen=True)
@@ -126,12 +126,15 @@ def _replay(
         durations.append((perf_counter_ns() - start) / 1e6)
         recalled = bool(pages and pages[0].key == target.key and target.answer in pages[0].text)
         retained = target.answer in vm.context()
+        window = vm.window(target.query, pages[0] if pages else None)
+        visible = target.answer in window.text
         for prefix in ("", probe.group + "_"):
             counts[prefix + "probes"] += 1
             counts[prefix + "resident"] += resident
             counts[prefix + "recalled"] += recalled
             counts[prefix + "cold_recalled"] += recalled and not resident
             counts[prefix + "retained"] += retained
+            counts[prefix + "visible"] += visible
 
     stats = vm.stats()
     for name in _STATS:
@@ -182,6 +185,7 @@ def run_memory_bench(
                 "l1_residency_rate": counts["resident"] / probes,
                 "recall_rate": counts["recalled"] / probes,
                 "retention_rate": counts["retained"] / probes,
+                "visible_rate": counts["visible"] / probes,
                 "compression_ratio": original / compact if compact else 1.0,
                 "compression_saving_rate": 1 - compact / original if original else 0.0,
                 "p50_ms": percentile(latencies[policy], 0.50),

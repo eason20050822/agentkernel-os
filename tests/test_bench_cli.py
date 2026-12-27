@@ -46,7 +46,9 @@ def test_benchmark_writes_paired_trials_public_summary_and_report(tmp_path, monk
     assert {r["policy"] for r in raw["vmm"]} == {"fifo", "lru", "importance"}
     assert all(r["steps"] == 50 and r["probes"] == 50 * r["trials"] for r in raw["vmm"])
     assert "每轮 50 步" in report
+    assert "推理可见率" in report
     for row in summary["vmm"]:
+        assert f"{row['report_visible']} / {row['report_probes']}" in report
         cold = row["middle_contested_probes"] - row["middle_contested_resident"]
         assert cold and f"{row['middle_contested_cold_recalled']} / {cold}" in report
     kernel = next(row for row in summary["runners"] if row["key"] == "kernel")

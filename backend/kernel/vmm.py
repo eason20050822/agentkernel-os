@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 
+from .excerpt import evidence_excerpt
 from .retrieval import TermIndex
 from .tokens import count_tokens
 
@@ -32,6 +34,13 @@ class Page:
     tokens: int
     importance: float = 0.5
     pinned: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ContextWindow:
+    text: str
+    excerpt_key: str | None = None
+    excerpt_tokens: int = 0
 
 
 @dataclass(slots=True)
@@ -366,6 +375,41 @@ class VMM:
     def resident_pages(self) -> dict[str, Page]:
         """A detached mapping of immutable pages, without dumping the full archive."""
         return {key: frame.page for key, frame in self._frames.items()}
+
+    def window(
+        self, query: str, match: Page | None, *, order: Iterable[str] | None = None
+    ) -> ContextWindow:
+        """Render a single inference window, without changing whole-page residency.
+
+        All pins precede a temporary extract of an oversized top match. The
+        remaining budget admits visible whole pages in the caller's DAG order.
+        Reload the current archive revision instead of trusting a stale match.
+        """
+        resident = self.resident_pages()
+        visible = None if order is None else dict.fromkeys(order)
+        pins = sorted((p for p in resident.values() if p.pinned), key=lambda p: p.key != "system")
+        rendered = [p.text for p in pins]
+        free = self.budget - sum(p.tokens for p in pins)
+        excerpt_key, excerpt_tokens = None, 0
+        if (
+            match is not None
+            and match.key not in resident
+            and (visible is None or match.key in visible)
+            and match.key in self._archive.entries
+            and free > 0
+        ):
+            source = self._archive.read(match.key)
+            excerpt = evidence_excerpt(source.text, query, free)
+            if excerpt:
+                rendered.append(excerpt)
+                excerpt_key, excerpt_tokens = source.key, count_tokens(excerpt)
+                free -= excerpt_tokens
+        for key in resident if visible is None else visible:
+            page = resident.get(key)
+            if page is not None and not page.pinned and page.tokens <= free:
+                rendered.append(page.text)
+                free -= page.tokens
+        return ContextWindow("\n".join(rendered), excerpt_key, excerpt_tokens)
 
     def stats(self) -> dict:
         """Hit rate is per page request (an empty result is one miss).

@@ -134,7 +134,7 @@ def _cold_recall(rows: list[Doc]) -> str:
         return f"{row[f'{group}_cold_recalled']} / {probes}" if probes else "—"
 
     return _table(
-        "策略 | 首段 | 正文中段，无同服务干扰 | 正文中段，有同服务干扰 | 超长报告 | 超长报告检索后保留",
+        "策略 | 首段 | 中段无干扰 | 中段有干扰 | 超长报告 | 整页保留 | 推理可见",
         (
             (
                 row["policy"].upper(),
@@ -143,6 +143,9 @@ def _cold_recall(rows: list[Doc]) -> str:
                     for group in ("lead", "middle_clean", "middle_contested", "report")
                 ),
                 f"{row['report_retained']} / {row['report_probes']}"
+                if row["report_probes"]
+                else "—",
+                f"{row['report_visible']} / {row['report_probes']}"
                 if row["report_probes"]
                 else "—",
             )
@@ -154,7 +157,7 @@ def _cold_recall(rows: list[Doc]) -> str:
 def _memory(rows: list[Doc]) -> str:
     config = rows[0]
     quality = _table(
-        "策略 | 探测数 | L1 命中率 | 检索前驻留率 | 正确召回率 | 检索后保留率 | P50 (ms) | P95 (ms)",
+        "策略 | 探测数 | L1 命中率 | 检索前驻留率 | 正确召回率 | 整页保留率 | 推理可见率 | P50 (ms) | P95 (ms)",
         (
             (
                 r["policy"].upper(),
@@ -163,6 +166,7 @@ def _memory(rows: list[Doc]) -> str:
                 _pct(r["l1_residency_rate"]),
                 _pct(r["recall_rate"]),
                 _pct(r["retention_rate"]),
+                _pct(r["visible_rate"]),
                 _number(r["p50_ms"]),
                 _number(r["p95_ms"]),
             )
@@ -190,11 +194,11 @@ def _memory(rows: list[Doc]) -> str:
 
 {quality}
 
-L1 命中率为命中次数除以命中、缺页和未匹配之和，命中可能无关。其余三项均以全部探测为分母。驻留和保留分别检查检索前后上下文中是否有目标值，正确召回要求首个结果同时匹配来源页和目标值。过长原文即使被找回，也可能无法驻留。
+L1 命中率为命中次数除以命中、缺页和未匹配之和，命中可能无关。其余四项均以全部探测为分母。驻留和保留分别检查检索前后 L1 中是否有目标值，正确召回要求首个结果同时匹配来源页和目标值。推理可见率检查实际组装出的上下文中是否有答案，包含单次请求借用的原文片段。计时不含写入、增量索引更新和取回页后的片段组装。
 
 ### 未驻留目标的召回
 
-前四列按目标值所在位置分组，列出正确召回数 / 检索前未驻留的探测数。中段两列区分是否已有同一服务的巡检记录。最后一列单独统计检索后仍保留目标值的次数 / 全部超长报告探测数。
+前四列按目标值所在位置分组，列出正确召回数 / 检索前未驻留的探测数。中段两列区分是否已有同一服务的巡检记录。最后两列以全部超长报告探测为分母，分别检查原文是否进入 L1、答案是否出现在单次推理窗口中。
 
 {_cold_recall(rows)}
 
