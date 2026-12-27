@@ -23,11 +23,12 @@ _HAN_SPACE = re.compile(rf"(?<={_HAN}) | (?={_HAN})")
 # Preserve case in code, paths, case-sensitive identifiers and measured units.
 # Case folding is useful for natural prose, but "MBps" and "Mbps" differ by 8x.
 _LITERAL = re.compile(
-    r"[/\\_`$=#]|[a-z][A-Z]|[a-zA-Z]\d|\d\s*[A-Za-z°]"
+    r"[/\\_`$=#@\"“”]|[a-z][A-Z]|[a-zA-Z]\d|\d\s*[A-Za-z°]|[A-Za-z]\.[A-Za-z]"
     r"|变量|字段|函数|类名|列名|服务名|文件|目录|路径|参数名|标识符|键名|表名"
     r"|(?i:\b(?:path|filename|function|variable|field|column|symbol|identifier|"
     r"attribute|method|namespace|class|parameter|header|bucket|table|schema|key|branch)\b)"
 )
+_HAS_HAN = re.compile(_HAN)
 _UNIT_GAP = re.compile(
     r"(?<=\d) (?=(?:[kKMGT]i?[Bb](?:ps)?|[mnμ]?s|[kMG]?Hz|°[FC])(?:\b|[\u3400-\u9fff]))"
 )
@@ -73,7 +74,9 @@ def _normalize(query: str) -> str:
     text = " ".join(text.split()).rstrip(" .!?。")
     if not any(c.isalnum() for c in text):
         return ""
-    if not _LITERAL.search(text):
+    # An embedded name in multilingual text can denote an object, a class,
+    # or an environment value even without explicit quoting or type markers.
+    if not _LITERAL.search(text) and not _HAS_HAN.search(text):
         text = text.casefold()
     return _UNIT_GAP.sub("", _HAN_SPACE.sub("", text))
 

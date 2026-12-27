@@ -234,6 +234,10 @@ async def test_shared_cache_on_one_event_loop() -> None:
     [
         ("Change the file /tmp/Input.txt", "Change the file /tmp/input.txt"),
         ("字段 tenantID", "字段 tenantId"),
+        ("对象存储中查找键 Logo.png", "对象存储中查找键 logo.png"),
+        ("说明类 Parser 的继承结构", "说明类 parser 的继承结构"),
+        ("查看后端 Gateway 的吞吐量", "查看后端 gateway 的吞吐量"),
+        ("read the mixin Task.Result", "read the mixin task.Result"),
         ("主机容量 50 MB", "主机容量 50 Mb"),
         ("指标吞吐为40Mbps", "指标吞吐为40MBps"),
         ("筛选状态为已停用", "筛选状态为已启用"),
