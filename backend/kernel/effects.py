@@ -194,6 +194,9 @@ class Effects:
                     if hit:
                         tx.append("cache.hit", step.key, {"similarity": hit.similarity})
                 if hit:
+                    # Cache hits must not monopolize a slot or race ahead of
+                    # newly-ready siblings while the live provider would yield.
+                    await asyncio.sleep(0)
                     answer: Completion = hit.value
                 else:
                     answer = await self.provider.complete(
