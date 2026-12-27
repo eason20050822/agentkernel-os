@@ -17,10 +17,10 @@ PHASES: dict[Phase, tuple[Fault, ...]] = {
 
 class Injector:
     def __init__(
-        self, seed: int, rates: FaultRates = FaultRates(), injections: tuple[Injection, ...] = ()
+        self, seed: int, rates: FaultRates | None = None, injections: tuple[Injection, ...] = ()
     ):
         self.seed = seed
-        self.rates = rates
+        self.rates = rates or FaultRates()
         self.injections = injections
 
     def at(self, step: str, phase: Phase, attempt: int) -> Fault | None:

@@ -8,11 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 Tier = Literal["fast", "strong"]
 Policy = Literal["fifo", "lru", "importance"]
-Fault = Literal["rate_limit", "timeout", "malformed_json", "tool_crash", "worker_kill", "bad_gateway"]
+Fault = Literal[
+    "rate_limit", "timeout", "malformed_json", "tool_crash", "worker_kill", "bad_gateway"
+]
 Tool = Literal["read", "aggregate", "verify"]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$")]
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
-Instruction = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
+Instruction = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)
+]
 
 
 class Contract(BaseModel):
