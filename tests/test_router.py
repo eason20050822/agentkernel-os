@@ -32,6 +32,11 @@ def test_score_is_bounded_and_explains_each_feature() -> None:
         ("Copy the last metric verbatim", 9, "fast"),
         ("列出三种办法并评估各自风险", 0, "strong"),
         ("List all actions and explain why each failed", 0, "strong"),
+        ("原样抄下“若切换主库，是否影响写入？”", 7, "fast"),
+        ("Copy this verbatim: 'Why change anything?'", 4, "fast"),
+        ("Translate 'ABC' and assess the impact of the migration", 0, "strong"),
+        ("安排升级次序，确保两地均可提供服务", 0, "strong"),
+        ("甲比乙早，丙比甲早，谁最后到达？", 0, "strong"),
     ],
 )
 def test_requested_operation_can_override_topological_depth(prompt, depth, tier):

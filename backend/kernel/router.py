@@ -24,21 +24,37 @@ DEFAULT_ROUTE_THRESHOLD = 0.50
 _READ_ONLY = re.compile(
     r"^(?:请|麻烦|帮我|please\s+)?(?:只|仅|原样|逐字|直接|用一句话|一句话)?(?:"
     r"列出|查出|抽取|摘[录出]|提取|复述|转述|抄[写录下出]|翻译|转写|朗读|读取|格式化|"
-    r"(?:从|把|将|用).{0,64}(?:摘出|提取|替换为|转成|转换成|转述|改成|改写|翻译)|"
+    r"简述|概括|改写|换个说法|.{0,24}(?:只需|仅需|只要)(?:提取|列出|摘录|查找|显示)|"
+    r"(?:从|把|将|用).{0,64}(?:摘出|提取|替换为|转成|转换成|转述|简述|改成|改写|翻译)|"
     r"(?:copy|repeat|quote|transcribe|translate|format|reformat|lowercase|uppercase|"
-    r"convert|extract|return|read|print|list|render|restate|reword|paraphrase|say)\b)",
+    r"give (?:only|just)|find the|summari[sz]e|convert|extract|return|read|print|list|"
+    r"render|restate|reword|paraphrase|say)\b)",
     re.I,
 )
 _REASONING = re.compile(
     r"是否|能否|应该|可否|可以.{0,24}吗|能.{0,32}吗|判断|决策|评估|风险|给出.{0,10}条件|"
     r"如果|假设|若(?!干)|推断|逻辑推理|推理出|推导|反事实|因果|为什么|为何|归因|瓶颈|根因|"
-    r"权衡|规划|设计|制定.{0,12}(?:方案|计划|策略)|最优|最短|推演|"
-    r"\b(?:should|would|whether|what if|if|suppos(?:e|ing)|had we|without|"
+    r"权衡|规划|设计|安排|确保|制定.{0,12}(?:方案|计划|策略)|最优|最短|推演|"
+    r"\b(?:should|would|can we|could we|whether|what if|if|suppos(?:e|ing)|had we|without|"
     r"safe to|decide|assess|weigh|evaluate|justify|infer|indirectly|deduce|trace|"
-    r"why|reason|caus(?:al|ality)|reconcile|trade-?offs?|prioriti[sz]e|"
+    r"why|reason through|root cause|caus(?:al|ality)|reconcile|trade-?offs?|prioriti[sz]e|"
     r"plan|design|strategy|schedule|optimi[sz]e|recommend|propose)\b",
     re.I,
 )
+_QUOTED = re.compile(r"""“[^”]*”|「[^」]*」|"[^"]*"|(?<!\w)'[^']*'(?!\w)|`[^`]*`""")
+
+
+def _intent(prompt: str) -> str:
+    """Use the instruction head, not an attached dump or a quoted command."""
+    head = prompt[:512].strip().partition("\n")[0]
+    instruction = _QUOTED.sub("…", head)
+    multiple_clues = instruction.endswith(("?", "？")) and (
+        len(re.findall(r"[,，;；。]", instruction)) >= 2
+        or re.search(r"\b(?:given|based on)\b.*\band\b", instruction, re.I)
+    )
+    if _REASONING.search(instruction) or multiple_clues:
+        return "reason"
+    return "extract" if _READ_ONLY.search(instruction) else "general"
 
 
 class NoRouteAvailable(RuntimeError):
@@ -151,15 +167,11 @@ def _score(prompt: str, depth: int, tools: int) -> tuple[float, str]:
     length = 0.40 * min(len(prompt) / 2048, 1.0)
     diversity = 0.25 * min(entropy / 6, 1.0)
     score = min(1.0, d + t + length + diversity)
-    instruction = sample[:512].strip()
-    if _REASONING.search(instruction):
-        intent = "reason"
+    intent = _intent(sample)
+    if intent == "reason":
         score = max(score, 0.60 + 0.2 * score)
-    elif tools <= 1 and _READ_ONLY.search(instruction):
-        intent = "extract"
+    elif intent == "extract" and tools <= 1:
         score = min(score, 0.45)
-    else:
-        intent = "general"
     score = round(score, 6)
     return score, (
         f"depth={depth}(+{d:.2f}), tools={tools}(+{t:.2f}), "
