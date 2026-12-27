@@ -162,9 +162,35 @@ class _Archive:
             self.entries.update((key, _Entry(*values)) for key, *values in rows)
         if {key: entry.revision for key, entry in self.entries.items()} != refs:
             raise ValueError("missing or inconsistent archive revisions")
-        if source != self.namespace:
-            for key in refs:
-                self.write(self.read(key, source), reuse=True)
+
+    def copy(self, pages: Iterable[Page]) -> None:
+        """Clone a whole checkpoint atomically, preserving the caller's transaction."""
+        db = self.db
+        if db is None:
+            for page in pages:
+                self.write(page)
+            return
+        # A SAVEPOINT without an outer transaction commits on RELEASE. Match
+        # sqlite3's ordinary DML behaviour for caller-managed connections.
+        implicit = (
+            not db.in_transaction
+            and db.isolation_level is not None
+            and getattr(db, "autocommit", None) is not True
+        )
+        if implicit:
+            db.execute("BEGIN " + (db.isolation_level or "DEFERRED"))
+        db.execute("SAVEPOINT vmm_copy")
+        try:
+            for page in pages:
+                self.write(page, reuse=True)
+            db.execute("RELEASE vmm_copy")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK TO vmm_copy")
+                db.execute("RELEASE vmm_copy")
+                if implicit:
+                    db.rollback()
+            raise
 
     def write(self, page: Page, *, reuse: bool = False) -> None:
         # Reopening an older portable snapshot must not overwrite the latest
@@ -483,11 +509,13 @@ class VMM:
         namespace: str | None = None,
     ) -> VMM:
         """Resume only the checkpoint's pages, cloning revisions for a new namespace."""
-        if data.get("version") != 1:
+        if type(data.get("version")) is not int or data["version"] != 1:
             raise ValueError("unsupported VMM checkpoint version")
         if not isinstance(data.get("archive"), dict) or type(data.get("portable")) is not bool:
             raise ValueError("invalid checkpoint archive")
         source = data["namespace"]
+        if not isinstance(source, str) or not source.strip() or "system" in data["archive"]:
+            raise ValueError("invalid checkpoint namespace or archive key")
         vm = cls(
             data["budget"], data["policy"], namespace=source if namespace is None else namespace
         )
@@ -498,24 +526,53 @@ class VMM:
         for item in data["frames"]:
             raw = item["page"]
             page = _page(raw["key"], raw["text"], raw["importance"], raw["pinned"])
-            if page.tokens != raw["tokens"] or page.key in vm._frames:
+            if (
+                type(raw["tokens"]) is not int
+                or page.tokens != raw["tokens"]
+                or page.key in vm._frames
+            ):
                 raise ValueError("invalid resident page")
             if page.pinned == (page.key in data["archive"]) or (
                 page.key == "system" and not page.pinned
             ):
                 raise ValueError("inconsistent checkpoint archive")
             frame = _Frame(page, item["loaded"], item["touched"], item["hits"])
-            if not 0 < frame.loaded <= frame.touched <= vm._clock or frame.hits < 0:
+            if (
+                any(type(n) is not int for n in (frame.loaded, frame.touched, frame.hits))
+                or not 0 < frame.loaded <= frame.touched <= vm._clock
+                or frame.hits < 0
+            ):
                 raise ValueError("invalid checkpoint access history")
             vm._frames[page.key] = frame
         if sum(f.page.tokens for f in vm._frames.values()) > vm.budget:
             raise ValueError("checkpoint exceeds the context budget")
-        vm._archive = _Archive(connection, vm.namespace)
-        if data["portable"]:
-            for key, values in data["archive"].items():
-                page = _page(key, values["text"], values["importance"], False)
-                vm._archive.write(page, reuse=True)
-        else:
-            vm._archive.load(source, data["archive"])
+        if not isinstance(data["events"], list) or not all(
+            isinstance(e, dict) for e in data["events"]
+        ):
+            raise ValueError("invalid checkpoint events")
         vm._events = [event.copy() for event in data["events"]]
+        refs = data["archive"]
+        # Validate all contents before writing any new revision. A conflicting
+        # hot page must never turn into a different fact on the first page fault.
+        if data["portable"]:
+            pages = {
+                key: _page(key, values["text"], values["importance"], False)
+                for key, values in refs.items()
+            }
+            for key, page in pages.items():
+                if key in vm._frames and page != vm._frames[key].page:
+                    raise ValueError("resident page differs from its archive")
+            vm._archive = _Archive(connection, vm.namespace)
+            if pages:
+                vm._archive.copy(pages.values())
+        else:
+            if any(type(rev) is not int or rev < 1 for rev in refs.values()):
+                raise ValueError("invalid archive revision")
+            vm._archive = _Archive(connection, vm.namespace)
+            vm._archive.load(source, refs)
+            for key, frame in vm._frames.items():
+                if not frame.page.pinned and vm._archive.read(key, source) != frame.page:
+                    raise ValueError("resident page differs from its archive")
+            if source != vm.namespace and refs:
+                vm._archive.copy(vm._archive.read(key, source) for key in refs)
         return vm
