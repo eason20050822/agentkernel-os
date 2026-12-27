@@ -1,0 +1,1310 @@
+{
+  "training_seeds": [
+    23051,
+    23052,
+    23053,
+    23054,
+    23055,
+    23056,
+    23057,
+    23058,
+    23059,
+    23060,
+    23061,
+    23062
+  ],
+  "test_seeds": [
+    911311,
+    911312,
+    911313,
+    911314,
+    911315,
+    911316,
+    911317,
+    911318,
+    911319,
+    911320,
+    911321,
+    911322,
+    911323,
+    911324,
+    911325,
+    911326,
+    911327,
+    911328,
+    911329,
+    911330,
+    911331,
+    911332,
+    911333,
+    911334
+  ],
+  "steps": 50,
+  "budgets": [
+    128,
+    256,
+    384
+  ],
+  "calibration": {
+    "controls": {
+      "weights": {
+        "recency": 0.2857142857142857,
+        "frequency": 0.14285714285714285,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1083,
+      "critical": 978,
+      "hot_critical": 621,
+      "correct": 1800,
+      "evictions": 1724
+    },
+    "grid_size": 81,
+    "selected": {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1146,
+      "critical": 978,
+      "hot_critical": 624,
+      "correct": 1800,
+      "evictions": 1369
+    }
+  },
+  "holdout": [
+    {
+      "budget": 128,
+      "control": {
+        "weights": {
+          "recency": 0.2857142857142857,
+          "frequency": 0.14285714285714285,
+          "pin_bonus": 0,
+          "size_penalty": 0
+        },
+        "probes": 1200,
+        "resident": 435,
+        "critical": 625,
+        "hot_critical": 207,
+        "correct": 1200,
+        "evictions": 1312
+      },
+      "candidate": {
+        "weights": {
+          "recency": 0.08,
+          "frequency": 0.18,
+          "pin_bonus": 0,
+          "size_penalty": 0.15
+        },
+        "probes": 1200,
+        "resident": 439,
+        "critical": 625,
+        "hot_critical": 207,
+        "correct": 1200,
+        "evictions": 1209
+      }
+    },
+    {
+      "budget": 256,
+      "control": {
+        "weights": {
+          "recency": 0.2857142857142857,
+          "frequency": 0.14285714285714285,
+          "pin_bonus": 0,
+          "size_penalty": 0
+        },
+        "probes": 1200,
+        "resident": 720,
+        "critical": 625,
+        "hot_critical": 417,
+        "correct": 1200,
+        "evictions": 1202
+      },
+      "candidate": {
+        "weights": {
+          "recency": 0.08,
+          "frequency": 0.18,
+          "pin_bonus": 0,
+          "size_penalty": 0.15
+        },
+        "probes": 1200,
+        "resident": 792,
+        "critical": 625,
+        "hot_critical": 420,
+        "correct": 1200,
+        "evictions": 976
+      }
+    },
+    {
+      "budget": 384,
+      "control": {
+        "weights": {
+          "recency": 0.2857142857142857,
+          "frequency": 0.14285714285714285,
+          "pin_bonus": 0,
+          "size_penalty": 0
+        },
+        "probes": 1200,
+        "resident": 975,
+        "critical": 625,
+        "hot_critical": 567,
+        "correct": 1200,
+        "evictions": 1016
+      },
+      "candidate": {
+        "weights": {
+          "recency": 0.08,
+          "frequency": 0.18,
+          "pin_bonus": 0,
+          "size_penalty": 0.15
+        },
+        "probes": 1200,
+        "resident": 1018,
+        "critical": 625,
+        "hot_critical": 554,
+        "correct": 1200,
+        "evictions": 621
+      }
+    }
+  ],
+  "grid": [
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1080,
+      "critical": 978,
+      "hot_critical": 631,
+      "correct": 1800,
+      "evictions": 1346
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1135,
+      "critical": 978,
+      "hot_critical": 621,
+      "correct": 1800,
+      "evictions": 1405
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1129,
+      "critical": 978,
+      "hot_critical": 587,
+      "correct": 1800,
+      "evictions": 1444
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1074,
+      "critical": 978,
+      "hot_critical": 632,
+      "correct": 1800,
+      "evictions": 1347
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1112,
+      "critical": 978,
+      "hot_critical": 636,
+      "correct": 1800,
+      "evictions": 1413
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1111,
+      "critical": 978,
+      "hot_critical": 621,
+      "correct": 1800,
+      "evictions": 1485
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1074,
+      "critical": 978,
+      "hot_critical": 632,
+      "correct": 1800,
+      "evictions": 1347
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1108,
+      "critical": 978,
+      "hot_critical": 636,
+      "correct": 1800,
+      "evictions": 1417
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1084,
+      "critical": 978,
+      "hot_critical": 636,
+      "correct": 1800,
+      "evictions": 1518
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1093,
+      "critical": 978,
+      "hot_critical": 618,
+      "correct": 1800,
+      "evictions": 1380
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1146,
+      "critical": 978,
+      "hot_critical": 624,
+      "correct": 1800,
+      "evictions": 1369
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1136,
+      "critical": 978,
+      "hot_critical": 601,
+      "correct": 1800,
+      "evictions": 1411
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1081,
+      "critical": 978,
+      "hot_critical": 626,
+      "correct": 1800,
+      "evictions": 1386
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1128,
+      "critical": 978,
+      "hot_critical": 633,
+      "correct": 1800,
+      "evictions": 1398
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1126,
+      "critical": 978,
+      "hot_critical": 620,
+      "correct": 1800,
+      "evictions": 1429
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1077,
+      "critical": 978,
+      "hot_critical": 627,
+      "correct": 1800,
+      "evictions": 1387
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1110,
+      "critical": 978,
+      "hot_critical": 636,
+      "correct": 1800,
+      "evictions": 1410
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1097,
+      "critical": 978,
+      "hot_critical": 635,
+      "correct": 1800,
+      "evictions": 1492
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1099,
+      "critical": 978,
+      "hot_critical": 610,
+      "correct": 1800,
+      "evictions": 1357
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1133,
+      "critical": 978,
+      "hot_critical": 614,
+      "correct": 1800,
+      "evictions": 1374
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1143,
+      "critical": 978,
+      "hot_critical": 600,
+      "correct": 1800,
+      "evictions": 1398
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1096,
+      "critical": 978,
+      "hot_critical": 623,
+      "correct": 1800,
+      "evictions": 1353
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1131,
+      "critical": 978,
+      "hot_critical": 628,
+      "correct": 1800,
+      "evictions": 1355
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1140,
+      "critical": 978,
+      "hot_critical": 622,
+      "correct": 1800,
+      "evictions": 1389
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1084,
+      "critical": 978,
+      "hot_critical": 627,
+      "correct": 1800,
+      "evictions": 1362
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1105,
+      "critical": 978,
+      "hot_critical": 632,
+      "correct": 1800,
+      "evictions": 1411
+    },
+    {
+      "weights": {
+        "recency": 0.08,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1127,
+      "critical": 978,
+      "hot_critical": 631,
+      "correct": 1800,
+      "evictions": 1417
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1087,
+      "critical": 978,
+      "hot_critical": 627,
+      "correct": 1800,
+      "evictions": 1673
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1112,
+      "critical": 978,
+      "hot_critical": 618,
+      "correct": 1800,
+      "evictions": 1817
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1073,
+      "critical": 978,
+      "hot_critical": 559,
+      "correct": 1800,
+      "evictions": 1945
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1071,
+      "critical": 978,
+      "hot_critical": 634,
+      "correct": 1800,
+      "evictions": 1653
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1082,
+      "critical": 978,
+      "hot_critical": 636,
+      "correct": 1800,
+      "evictions": 1799
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1078,
+      "critical": 978,
+      "hot_critical": 603,
+      "correct": 1800,
+      "evictions": 1914
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1069,
+      "critical": 978,
+      "hot_critical": 634,
+      "correct": 1800,
+      "evictions": 1651
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1072,
+      "critical": 978,
+      "hot_critical": 636,
+      "correct": 1800,
+      "evictions": 1806
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1052,
+      "critical": 978,
+      "hot_critical": 634,
+      "correct": 1800,
+      "evictions": 1880
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1083,
+      "critical": 978,
+      "hot_critical": 616,
+      "correct": 1800,
+      "evictions": 1678
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1109,
+      "critical": 978,
+      "hot_critical": 621,
+      "correct": 1800,
+      "evictions": 1789
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1074,
+      "critical": 978,
+      "hot_critical": 559,
+      "correct": 1800,
+      "evictions": 1925
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1065,
+      "critical": 978,
+      "hot_critical": 622,
+      "correct": 1800,
+      "evictions": 1666
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1101,
+      "critical": 978,
+      "hot_critical": 634,
+      "correct": 1800,
+      "evictions": 1770
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1086,
+      "critical": 978,
+      "hot_critical": 598,
+      "correct": 1800,
+      "evictions": 1854
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1059,
+      "critical": 978,
+      "hot_critical": 623,
+      "correct": 1800,
+      "evictions": 1667
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1084,
+      "critical": 978,
+      "hot_critical": 638,
+      "correct": 1800,
+      "evictions": 1775
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1081,
+      "critical": 978,
+      "hot_critical": 630,
+      "correct": 1800,
+      "evictions": 1833
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1090,
+      "critical": 978,
+      "hot_critical": 602,
+      "correct": 1800,
+      "evictions": 1629
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1108,
+      "critical": 978,
+      "hot_critical": 609,
+      "correct": 1800,
+      "evictions": 1742
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1077,
+      "critical": 978,
+      "hot_critical": 562,
+      "correct": 1800,
+      "evictions": 1909
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1087,
+      "critical": 978,
+      "hot_critical": 614,
+      "correct": 1800,
+      "evictions": 1612
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1110,
+      "critical": 978,
+      "hot_critical": 628,
+      "correct": 1800,
+      "evictions": 1724
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1105,
+      "critical": 978,
+      "hot_critical": 603,
+      "correct": 1800,
+      "evictions": 1802
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1071,
+      "critical": 978,
+      "hot_critical": 619,
+      "correct": 1800,
+      "evictions": 1615
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1098,
+      "critical": 978,
+      "hot_critical": 632,
+      "correct": 1800,
+      "evictions": 1732
+    },
+    {
+      "weights": {
+        "recency": 0.25,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1095,
+      "critical": 978,
+      "hot_critical": 624,
+      "correct": 1800,
+      "evictions": 1800
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1057,
+      "critical": 978,
+      "hot_critical": 618,
+      "correct": 1800,
+      "evictions": 1988
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1078,
+      "critical": 978,
+      "hot_critical": 598,
+      "correct": 1800,
+      "evictions": 2139
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1020,
+      "critical": 978,
+      "hot_critical": 538,
+      "correct": 1800,
+      "evictions": 2328
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1033,
+      "critical": 978,
+      "hot_critical": 634,
+      "correct": 1800,
+      "evictions": 1961
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1064,
+      "critical": 978,
+      "hot_critical": 626,
+      "correct": 1800,
+      "evictions": 2096
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1034,
+      "critical": 978,
+      "hot_critical": 581,
+      "correct": 1800,
+      "evictions": 2271
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1031,
+      "critical": 978,
+      "hot_critical": 635,
+      "correct": 1800,
+      "evictions": 1947
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1047,
+      "critical": 978,
+      "hot_critical": 639,
+      "correct": 1800,
+      "evictions": 2076
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.05,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1021,
+      "critical": 978,
+      "hot_critical": 611,
+      "correct": 1800,
+      "evictions": 2217
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1053,
+      "critical": 978,
+      "hot_critical": 619,
+      "correct": 1800,
+      "evictions": 1957
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1082,
+      "critical": 978,
+      "hot_critical": 607,
+      "correct": 1800,
+      "evictions": 2102
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1018,
+      "critical": 978,
+      "hot_critical": 526,
+      "correct": 1800,
+      "evictions": 2303
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1044,
+      "critical": 978,
+      "hot_critical": 625,
+      "correct": 1800,
+      "evictions": 1935
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1074,
+      "critical": 978,
+      "hot_critical": 627,
+      "correct": 1800,
+      "evictions": 2065
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1049,
+      "critical": 978,
+      "hot_critical": 583,
+      "correct": 1800,
+      "evictions": 2221
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1025,
+      "critical": 978,
+      "hot_critical": 629,
+      "correct": 1800,
+      "evictions": 1932
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1055,
+      "critical": 978,
+      "hot_critical": 638,
+      "correct": 1800,
+      "evictions": 2055
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.18,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1034,
+      "critical": 978,
+      "hot_critical": 610,
+      "correct": 1800,
+      "evictions": 2183
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1066,
+      "critical": 978,
+      "hot_critical": 602,
+      "correct": 1800,
+      "evictions": 1921
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1088,
+      "critical": 978,
+      "hot_critical": 605,
+      "correct": 1800,
+      "evictions": 2031
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1025,
+      "critical": 978,
+      "hot_critical": 533,
+      "correct": 1800,
+      "evictions": 2276
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1054,
+      "critical": 978,
+      "hot_critical": 614,
+      "correct": 1800,
+      "evictions": 1903
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1081,
+      "critical": 978,
+      "hot_critical": 622,
+      "correct": 1800,
+      "evictions": 2010
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0.12,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1051,
+      "critical": 978,
+      "hot_critical": 566,
+      "correct": 1800,
+      "evictions": 2173
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0
+      },
+      "probes": 1800,
+      "resident": 1043,
+      "critical": 978,
+      "hot_critical": 623,
+      "correct": 1800,
+      "evictions": 1888
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.15
+      },
+      "probes": 1800,
+      "resident": 1076,
+      "critical": 978,
+      "hot_critical": 632,
+      "correct": 1800,
+      "evictions": 2003
+    },
+    {
+      "weights": {
+        "recency": 0.42,
+        "frequency": 0.4,
+        "pin_bonus": 0.28,
+        "size_penalty": 0.35
+      },
+      "probes": 1800,
+      "resident": 1060,
+      "critical": 978,
+      "hot_critical": 610,
+      "correct": 1800,
+      "evictions": 2101
+    }
+  ]
+}

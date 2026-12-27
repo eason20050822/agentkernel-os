@@ -43,6 +43,28 @@ class _Frame:
 
 
 @dataclass(frozen=True, slots=True)
+class RetentionWeights:
+    """Relative utility coefficients for non-pinned L1 pages."""
+
+    recency: float
+    frequency: float
+    pin_bonus: float
+    size_penalty: float
+
+    def score(self, frame: _Frame, now: int, budget: int) -> float:
+        page = frame.page
+        value = (
+            page.importance
+            + self.recency / (1 + now - frame.touched)
+            + self.frequency * min(frame.hits, 4) / 4
+            + self.pin_bonus * (page.importance >= 0.8)
+        )
+        # A long item can evict multiple short ones. Protect small documents
+        # from further length bias and always keep explicit pins out of ranking.
+        return value / max(1.0, 6 * page.tokens / budget) ** self.size_penalty
+
+
+@dataclass(frozen=True, slots=True)
 class _Entry:
     tokens: int
     importance: float
@@ -179,6 +201,10 @@ class _Archive:
 class VMM:
     """One namespace view. New instances see existing archives as of construction."""
 
+    # Calibrated with python -m backend.chaos.tune_pager. Hard pins are
+    # unconditional; a further threshold bonus did not win on calibration.
+    retention = RetentionWeights(0.08, 0.18, 0, 0.15)
+
     def __init__(
         self,
         budget: int = 4096,
@@ -226,10 +252,7 @@ class VMM:
             return frame.loaded, frame.loaded
         if self.policy == "lru":
             return frame.touched, frame.loaded
-        # A bounded recency/frequency bonus keeps priority stable on long runs.
-        recency = 1 / (1 + self._clock - frame.touched)
-        frequency = min(frame.hits, 4) / 4
-        return 0.7 * frame.page.importance + 0.2 * recency + 0.1 * frequency, frame.loaded
+        return self.retention.score(frame, self._clock, self.budget), frame.loaded
 
     def _admit(self, page: Page, protected: set[str] | None = None) -> bool:
         """Plan an admission before evicting. A failed admission preserves the working set."""
