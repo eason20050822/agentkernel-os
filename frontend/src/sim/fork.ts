@@ -177,21 +177,27 @@ function previewMemory(spec: RunSpec) {
     }
     return lines.join('\n')
   }
+
   // Inherited receipts omit their original reads. Save just the residency
   // metadata at the cut for nested previews, never a second copy of the text.
   function snapshot() {
     return {
       clock,
-      frames: [...resident.values()].map(({key, loaded, touched, hits}) => ({ key, loaded, touched, hits })),
+      frames: [...resident.values()].map(({ key, loaded, touched, hits }) => ({
+        key,
+        loaded,
+        touched,
+        hits,
+      })),
     }
   }
 
   function restore(saved: ReturnType<typeof snapshot>) {
     clock = saved.clock
     resident.clear()
-    for (const {key, loaded, touched, hits} of saved.frames) {
+    for (const { key, loaded, touched, hits } of saved.frames) {
       const page = archive.get(key)
-      if (page) resident.set(key, Object.assign(page, {loaded, touched, hits}))
+      if (page) resident.set(key, Object.assign(page, { loaded, touched, hits }))
     }
   }
 
@@ -351,7 +357,7 @@ function answer(
 // Fold after sorting. Independent probes start together, so assigning receipt
 // numbers in spec order would misrepresent the input checkpoints.
 function projectState(events: JournalEvent[], origin: number) {
-  const state: RunState = { ...zero, steps: {}, status: 'completed', recoveries: 0 }
+  const state: RunState = { ...zero, steps: Object.create(null), status: 'completed', recoveries: 0 }
   const spans: Span[] = []
   let replayTokens = 0,
     tools = 0,
@@ -490,7 +496,8 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
   // exact cache hits below, never used to select pages or compose answers.
   const created: EventPayload = { ...branch, estimated: true }
   emit('run.created', null, created)
-  const saved = parent.events[0]?.payload.preview_memory as ReturnType<typeof memory.snapshot> | undefined
+  const saved = parent.events[0]?.payload.preview_memory as
+    ReturnType<typeof memory.snapshot> | undefined
   for (const source of parent.events) {
     if (source.seq_id >= cut) break
     if (source.kind === 'run.started' && saved) memory.restore(saved)
@@ -499,7 +506,7 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
     const step = steps.get(key)!
     if (source.kind === 'step.started') memory.recall(step.recall, topology(step).ancestors)
     if (source.kind !== 'step.completed' && source.kind !== 'step.inherited') continue
-    if (source.kind === 'step.inherited') topology(step)
+    if (!depths.has(key)) topology(step)
     const { agent, label, model, tier, cached, output, tool_result } = source.payload
     emit('step.inherited', key, {
       agent,
@@ -530,7 +537,7 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
     const context = memory.context(ancestors, reportEdit?.step)
     const tool_result = toolResult(step, outputs)
     const fault = key === request.step ? request.fault : undefined
-    const route = previewRoute(step.prompt, depth, Number(tool !== null), step.tier)
+    const route = previewRoute(step.prompt, depth, Number(tool != null), step.tier)
     const { tier } = route
     const output = answer(step, tier, context, tool_result, guide, reportEdit)
     const modelFault = fault === 'timeout' || fault === 'rate_limit' || fault === 'malformed_json'

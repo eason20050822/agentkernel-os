@@ -155,7 +155,11 @@ test('forking twice at the final checkpoint retains the same warm context', () =
   for (const { run_id } of fleet.runs) {
     const first = projectFork(trace(run_id), { step: 'report' })
     const second = projectFork(first, { step: 'report' })
-    assert.deepEqual(keys(second, 'report'), keys(first, 'report'), first.title + '/' + first.spec.policy)
+    assert.deepEqual(
+      keys(second, 'report'),
+      keys(first, 'report'),
+      first.title + '/' + first.spec.policy,
+    )
     assert.equal(report(second), report(first))
     assert.equal(second.state.cost_nano, 0)
   }

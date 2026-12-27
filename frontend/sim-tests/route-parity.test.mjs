@@ -92,6 +92,12 @@ test('sample limits, code points, half-even rounding and inclusive threshold', (
   })
 })
 
+test('invalid route features or overrides cannot produce undefined latency or billing', () => {
+  assert.throws(() => previewRoute('test', -1), RangeError)
+  assert.throws(() => previewRoute('test', 1, 1.5), RangeError)
+  assert.throws(() => previewRoute('test', 1, 0, 'unknown'), RangeError)
+})
+
 test('tier override keeps diagnostics through a forced failure and retry', () => {
   const fork = projectFork(trace('gateway'), { step: 'report', tier: 'fast', fault: 'timeout' })
   const attempts = fork.events.filter((e) => e.kind.startsWith('llm.'))
