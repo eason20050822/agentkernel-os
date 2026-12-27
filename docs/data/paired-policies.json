@@ -1,0 +1,4694 @@
+{
+  "scope": "Independent sets compare v1 and refined v2. The first holdout informed the refinement, so its v2 results describe regression coverage only.",
+  "cache": {
+    "v1": {
+      "revision": "9f1c37701aba96b3a52f0a959e42e1e66680031e",
+      "default_threshold": 0.9,
+      "calibration_choice": null,
+      "calibration_default": {
+        "threshold": 0.9,
+        "probes": 64,
+        "tp": 15,
+        "fp": 16,
+        "tn": 20,
+        "fn": 13,
+        "recall": 0.5357142857142857,
+        "precision": 0.4838709677419355,
+        "fpr": 0.4444444444444444,
+        "by_category": {
+          "repeat": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "format": {
+            "tp": 6,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "courtesy": {
+            "tp": 4,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "filler": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 2
+          },
+          "number": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "unit": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 1
+          },
+          "paraphrase": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "negation": {
+            "tp": 0,
+            "fp": 1,
+            "tn": 3,
+            "fn": 2
+          },
+          "identifier": {
+            "tp": 2,
+            "fp": 4,
+            "tn": 0,
+            "fn": 0
+          },
+          "location": {
+            "tp": 0,
+            "fp": 3,
+            "tn": 1,
+            "fn": 0
+          },
+          "state": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "reversal": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "action": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "scope": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "version": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          }
+        },
+        "fp_ids": [
+          "c35",
+          "c36",
+          "c38",
+          "c39",
+          "c40",
+          "c42",
+          "c44",
+          "c46",
+          "c48",
+          "c52",
+          "c54",
+          "c56",
+          "c57",
+          "c58",
+          "c59",
+          "c60"
+        ],
+        "fn_ids": [
+          "c13",
+          "c14",
+          "c15",
+          "c16",
+          "c17",
+          "c18",
+          "c20",
+          "c21",
+          "c22",
+          "c23",
+          "c24",
+          "c25",
+          "c26"
+        ]
+      },
+      "first_holdout_default": {
+        "threshold": 0.9,
+        "probes": 64,
+        "tp": 15,
+        "fp": 15,
+        "tn": 21,
+        "fn": 13,
+        "recall": 0.5357142857142857,
+        "precision": 0.5,
+        "fpr": 0.4166666666666667,
+        "by_category": {
+          "repeat": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "format": {
+            "tp": 6,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "courtesy": {
+            "tp": 4,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "filler": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 2
+          },
+          "unit": {
+            "tp": 0,
+            "fp": 1,
+            "tn": 3,
+            "fn": 1
+          },
+          "number": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "paraphrase": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "negation": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 2
+          },
+          "identifier": {
+            "tp": 2,
+            "fp": 4,
+            "tn": 0,
+            "fn": 0
+          },
+          "location": {
+            "tp": 0,
+            "fp": 4,
+            "tn": 0,
+            "fn": 0
+          },
+          "state": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "reversal": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "action": {
+            "tp": 0,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "scope": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "version": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          }
+        },
+        "fp_ids": [
+          "h35",
+          "h37",
+          "h38",
+          "h39",
+          "h40",
+          "h42",
+          "h44",
+          "h46",
+          "h48",
+          "h54",
+          "h56",
+          "h57",
+          "h58",
+          "h59",
+          "h60"
+        ],
+        "fn_ids": [
+          "h13",
+          "h14",
+          "h15",
+          "h16",
+          "h17",
+          "h18",
+          "h19",
+          "h21",
+          "h22",
+          "h23",
+          "h24",
+          "h25",
+          "h26"
+        ]
+      },
+      "grid": [
+        {
+          "threshold": 0.7,
+          "tp": 20,
+          "tn": 14,
+          "fp": 22,
+          "fn": 8
+        },
+        {
+          "threshold": 0.8,
+          "tp": 19,
+          "tn": 15,
+          "fp": 21,
+          "fn": 9
+        },
+        {
+          "threshold": 0.85,
+          "tp": 17,
+          "tn": 16,
+          "fp": 20,
+          "fn": 11
+        },
+        {
+          "threshold": 0.88,
+          "tp": 17,
+          "tn": 17,
+          "fp": 19,
+          "fn": 11
+        },
+        {
+          "threshold": 0.9,
+          "tp": 15,
+          "tn": 20,
+          "fp": 16,
+          "fn": 13
+        },
+        {
+          "threshold": 0.92,
+          "tp": 13,
+          "tn": 22,
+          "fp": 14,
+          "fn": 15
+        },
+        {
+          "threshold": 0.94,
+          "tp": 13,
+          "tn": 23,
+          "fp": 13,
+          "fn": 15
+        },
+        {
+          "threshold": 0.95,
+          "tp": 13,
+          "tn": 25,
+          "fp": 11,
+          "fn": 15
+        },
+        {
+          "threshold": 0.97,
+          "tp": 9,
+          "tn": 29,
+          "fp": 7,
+          "fn": 19
+        },
+        {
+          "threshold": 0.98,
+          "tp": 9,
+          "tn": 30,
+          "fp": 6,
+          "fn": 19
+        },
+        {
+          "threshold": 0.99,
+          "tp": 9,
+          "tn": 31,
+          "fp": 5,
+          "fn": 19
+        },
+        {
+          "threshold": 1.0,
+          "tp": 9,
+          "tn": 31,
+          "fp": 5,
+          "fn": 19
+        }
+      ],
+      "independent": {
+        "corpus_sha256": "3b953889032a067f98a77858f42efe6dcad72a690c2dbec44f6c655cbaeff026",
+        "protocol": "One fresh SemanticCache() per pair, one put and one lookup, default settings.",
+        "positive_definition": "The first answer is reusable unchanged for the second request.",
+        "rates": {
+          "accuracy": "(tp + tn) / total",
+          "recall": "tp / positive",
+          "false_hit_rate": "fp / negative"
+        },
+        "overall": {
+          "total": 128,
+          "positive": 64,
+          "negative": 64,
+          "tp": 29,
+          "fp": 11,
+          "tn": 53,
+          "fn": 35,
+          "accuracy": 0.640625,
+          "recall": 0.453125,
+          "false_hit_rate": 0.171875,
+          "false_positive_ids": [
+            "zh-identifier-01",
+            "zh-identifier-02",
+            "zh-identifier-03",
+            "zh-identifier-04",
+            "zh-identifier-05",
+            "en-identifier-01",
+            "en-identifier-02",
+            "en-identifier-03",
+            "en-identifier-04",
+            "en-identifier-05",
+            "en-relation-02"
+          ],
+          "false_negative_ids": [
+            "zh-courtesy-01",
+            "zh-courtesy-03",
+            "zh-courtesy-04",
+            "zh-courtesy-05",
+            "zh-courtesy-07",
+            "zh-courtesy-08",
+            "zh-paraphrase-01",
+            "zh-paraphrase-02",
+            "zh-paraphrase-03",
+            "zh-paraphrase-04",
+            "zh-paraphrase-05",
+            "zh-paraphrase-06",
+            "zh-paraphrase-07",
+            "zh-paraphrase-08",
+            "zh-reordered-01",
+            "zh-reordered-02",
+            "zh-reordered-03",
+            "zh-reordered-04",
+            "en-courtesy-01",
+            "en-courtesy-03",
+            "en-courtesy-04",
+            "en-courtesy-05",
+            "en-courtesy-06",
+            "en-courtesy-07",
+            "en-courtesy-08",
+            "en-paraphrase-01",
+            "en-paraphrase-02",
+            "en-paraphrase-03",
+            "en-paraphrase-04",
+            "en-paraphrase-05",
+            "en-paraphrase-06",
+            "en-paraphrase-07",
+            "en-paraphrase-08",
+            "en-reordered-02",
+            "en-reordered-04"
+          ]
+        },
+        "by_language": {
+          "en": {
+            "total": 64,
+            "positive": 32,
+            "negative": 32,
+            "tp": 15,
+            "fp": 6,
+            "tn": 26,
+            "fn": 17,
+            "accuracy": 0.640625,
+            "recall": 0.46875,
+            "false_hit_rate": 0.1875,
+            "false_positive_ids": [
+              "en-identifier-01",
+              "en-identifier-02",
+              "en-identifier-03",
+              "en-identifier-04",
+              "en-identifier-05",
+              "en-relation-02"
+            ],
+            "false_negative_ids": [
+              "en-courtesy-01",
+              "en-courtesy-03",
+              "en-courtesy-04",
+              "en-courtesy-05",
+              "en-courtesy-06",
+              "en-courtesy-07",
+              "en-courtesy-08",
+              "en-paraphrase-01",
+              "en-paraphrase-02",
+              "en-paraphrase-03",
+              "en-paraphrase-04",
+              "en-paraphrase-05",
+              "en-paraphrase-06",
+              "en-paraphrase-07",
+              "en-paraphrase-08",
+              "en-reordered-02",
+              "en-reordered-04"
+            ]
+          },
+          "zh": {
+            "total": 64,
+            "positive": 32,
+            "negative": 32,
+            "tp": 14,
+            "fp": 5,
+            "tn": 27,
+            "fn": 18,
+            "accuracy": 0.640625,
+            "recall": 0.4375,
+            "false_hit_rate": 0.15625,
+            "false_positive_ids": [
+              "zh-identifier-01",
+              "zh-identifier-02",
+              "zh-identifier-03",
+              "zh-identifier-04",
+              "zh-identifier-05"
+            ],
+            "false_negative_ids": [
+              "zh-courtesy-01",
+              "zh-courtesy-03",
+              "zh-courtesy-04",
+              "zh-courtesy-05",
+              "zh-courtesy-07",
+              "zh-courtesy-08",
+              "zh-paraphrase-01",
+              "zh-paraphrase-02",
+              "zh-paraphrase-03",
+              "zh-paraphrase-04",
+              "zh-paraphrase-05",
+              "zh-paraphrase-06",
+              "zh-paraphrase-07",
+              "zh-paraphrase-08",
+              "zh-reordered-01",
+              "zh-reordered-02",
+              "zh-reordered-03",
+              "zh-reordered-04"
+            ]
+          }
+        },
+        "by_family": {
+          "courtesy": {
+            "total": 16,
+            "positive": 16,
+            "negative": 0,
+            "tp": 3,
+            "fp": 0,
+            "tn": 0,
+            "fn": 13,
+            "accuracy": 0.1875,
+            "recall": 0.1875,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-courtesy-01",
+              "zh-courtesy-03",
+              "zh-courtesy-04",
+              "zh-courtesy-05",
+              "zh-courtesy-07",
+              "zh-courtesy-08",
+              "en-courtesy-01",
+              "en-courtesy-03",
+              "en-courtesy-04",
+              "en-courtesy-05",
+              "en-courtesy-06",
+              "en-courtesy-07",
+              "en-courtesy-08"
+            ]
+          },
+          "environment": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "exact": {
+            "total": 8,
+            "positive": 8,
+            "negative": 0,
+            "tp": 8,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": 1.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "fact": {
+            "total": 12,
+            "positive": 0,
+            "negative": 12,
+            "tp": 0,
+            "fp": 0,
+            "tn": 12,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "format": {
+            "total": 16,
+            "positive": 16,
+            "negative": 0,
+            "tp": 16,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": 1.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "identifier": {
+            "total": 12,
+            "positive": 0,
+            "negative": 12,
+            "tp": 0,
+            "fp": 10,
+            "tn": 2,
+            "fn": 0,
+            "accuracy": 0.16666666666666666,
+            "recall": null,
+            "false_hit_rate": 0.8333333333333334,
+            "false_positive_ids": [
+              "zh-identifier-01",
+              "zh-identifier-02",
+              "zh-identifier-03",
+              "zh-identifier-04",
+              "zh-identifier-05",
+              "en-identifier-01",
+              "en-identifier-02",
+              "en-identifier-03",
+              "en-identifier-04",
+              "en-identifier-05"
+            ],
+            "false_negative_ids": []
+          },
+          "intent": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "paraphrase": {
+            "total": 16,
+            "positive": 16,
+            "negative": 0,
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 16,
+            "accuracy": 0.0,
+            "recall": 0.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-paraphrase-01",
+              "zh-paraphrase-02",
+              "zh-paraphrase-03",
+              "zh-paraphrase-04",
+              "zh-paraphrase-05",
+              "zh-paraphrase-06",
+              "zh-paraphrase-07",
+              "zh-paraphrase-08",
+              "en-paraphrase-01",
+              "en-paraphrase-02",
+              "en-paraphrase-03",
+              "en-paraphrase-04",
+              "en-paraphrase-05",
+              "en-paraphrase-06",
+              "en-paraphrase-07",
+              "en-paraphrase-08"
+            ]
+          },
+          "relation": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 1,
+            "tn": 7,
+            "fn": 0,
+            "accuracy": 0.875,
+            "recall": null,
+            "false_hit_rate": 0.125,
+            "false_positive_ids": [
+              "en-relation-02"
+            ],
+            "false_negative_ids": []
+          },
+          "reordered": {
+            "total": 8,
+            "positive": 8,
+            "negative": 0,
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 6,
+            "accuracy": 0.25,
+            "recall": 0.25,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-reordered-01",
+              "zh-reordered-02",
+              "zh-reordered-03",
+              "zh-reordered-04",
+              "en-reordered-02",
+              "en-reordered-04"
+            ]
+          },
+          "scope": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "version": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          }
+        },
+        "limitations": [
+          "Hand-written, balanced pairs do not estimate production prevalence or external validity.",
+          "Each pair assumes a fixed snapshot and literal, case-sensitive object identifiers.",
+          "Single-entry hit decisions do not measure ranking, eviction, expiry, or answer quality."
+        ]
+      }
+    },
+    "initial": {
+      "revision": "068fe593ba652478cd3fd209f7dfa3cc340850e2",
+      "default_threshold": 0.7,
+      "calibration_choice": 0.7,
+      "calibration_default": {
+        "threshold": 0.7,
+        "probes": 64,
+        "tp": 23,
+        "fp": 0,
+        "tn": 36,
+        "fn": 5,
+        "recall": 0.8214285714285714,
+        "precision": 1.0,
+        "fpr": 0.0,
+        "by_category": {
+          "repeat": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "format": {
+            "tp": 6,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "courtesy": {
+            "tp": 8,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "filler": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 0,
+            "fn": 1
+          },
+          "number": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "unit": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "paraphrase": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "negation": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "identifier": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "state": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "reversal": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "action": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "scope": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "version": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          }
+        },
+        "fp_ids": [],
+        "fn_ids": [
+          "c17",
+          "c21",
+          "c22",
+          "c23",
+          "c24"
+        ]
+      },
+      "first_holdout_default": {
+        "threshold": 0.7,
+        "probes": 64,
+        "tp": 21,
+        "fp": 2,
+        "tn": 34,
+        "fn": 7,
+        "recall": 0.75,
+        "precision": 0.9130434782608695,
+        "fpr": 0.05555555555555555,
+        "by_category": {
+          "repeat": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "format": {
+            "tp": 6,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "courtesy": {
+            "tp": 7,
+            "fp": 0,
+            "tn": 0,
+            "fn": 1
+          },
+          "filler": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 2
+          },
+          "unit": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "number": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "paraphrase": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "negation": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "identifier": {
+            "tp": 2,
+            "fp": 2,
+            "tn": 2,
+            "fn": 0
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "state": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "reversal": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "action": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "scope": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "version": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          }
+        },
+        "fp_ids": [
+          "h57",
+          "h59"
+        ],
+        "fn_ids": [
+          "h15",
+          "h17",
+          "h18",
+          "h21",
+          "h22",
+          "h23",
+          "h24"
+        ]
+      },
+      "grid": [
+        {
+          "threshold": 0.7,
+          "tp": 23,
+          "tn": 36,
+          "fp": 0,
+          "fn": 5
+        },
+        {
+          "threshold": 0.8,
+          "tp": 22,
+          "tn": 36,
+          "fp": 0,
+          "fn": 6
+        },
+        {
+          "threshold": 0.85,
+          "tp": 20,
+          "tn": 36,
+          "fp": 0,
+          "fn": 8
+        },
+        {
+          "threshold": 0.88,
+          "tp": 20,
+          "tn": 36,
+          "fp": 0,
+          "fn": 8
+        },
+        {
+          "threshold": 0.9,
+          "tp": 17,
+          "tn": 36,
+          "fp": 0,
+          "fn": 11
+        },
+        {
+          "threshold": 0.92,
+          "tp": 15,
+          "tn": 36,
+          "fp": 0,
+          "fn": 13
+        },
+        {
+          "threshold": 0.94,
+          "tp": 15,
+          "tn": 36,
+          "fp": 0,
+          "fn": 13
+        },
+        {
+          "threshold": 0.95,
+          "tp": 14,
+          "tn": 36,
+          "fp": 0,
+          "fn": 14
+        },
+        {
+          "threshold": 0.97,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        },
+        {
+          "threshold": 0.98,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        },
+        {
+          "threshold": 0.99,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        },
+        {
+          "threshold": 1.0,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        }
+      ]
+    },
+    "v2": {
+      "revision": "da31feaecaf3f8aa7cd49fe11668d0134e28f0df",
+      "default_threshold": 0.7,
+      "calibration_choice": 0.7,
+      "calibration_default": {
+        "threshold": 0.7,
+        "probes": 64,
+        "tp": 23,
+        "fp": 0,
+        "tn": 36,
+        "fn": 5,
+        "recall": 0.8214285714285714,
+        "precision": 1.0,
+        "fpr": 0.0,
+        "by_category": {
+          "repeat": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "format": {
+            "tp": 6,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "courtesy": {
+            "tp": 8,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "filler": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 0,
+            "fn": 1
+          },
+          "number": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "unit": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "paraphrase": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "negation": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "identifier": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "state": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "reversal": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "action": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "scope": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "version": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          }
+        },
+        "fp_ids": [],
+        "fn_ids": [
+          "c17",
+          "c21",
+          "c22",
+          "c23",
+          "c24"
+        ]
+      },
+      "first_holdout_default": {
+        "threshold": 0.7,
+        "probes": 64,
+        "tp": 21,
+        "fp": 0,
+        "tn": 36,
+        "fn": 7,
+        "recall": 0.75,
+        "precision": 1.0,
+        "fpr": 0.0,
+        "by_category": {
+          "repeat": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "format": {
+            "tp": 6,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0
+          },
+          "courtesy": {
+            "tp": 7,
+            "fp": 0,
+            "tn": 0,
+            "fn": 1
+          },
+          "filler": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 2
+          },
+          "unit": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "number": {
+            "tp": 1,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "paraphrase": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 4
+          },
+          "negation": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "identifier": {
+            "tp": 2,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "state": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "reversal": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "action": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 4,
+            "fn": 0
+          },
+          "scope": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          },
+          "version": {
+            "tp": 0,
+            "fp": 0,
+            "tn": 2,
+            "fn": 0
+          }
+        },
+        "fp_ids": [],
+        "fn_ids": [
+          "h15",
+          "h17",
+          "h18",
+          "h21",
+          "h22",
+          "h23",
+          "h24"
+        ]
+      },
+      "grid": [
+        {
+          "threshold": 0.7,
+          "tp": 23,
+          "tn": 36,
+          "fp": 0,
+          "fn": 5
+        },
+        {
+          "threshold": 0.8,
+          "tp": 22,
+          "tn": 36,
+          "fp": 0,
+          "fn": 6
+        },
+        {
+          "threshold": 0.85,
+          "tp": 20,
+          "tn": 36,
+          "fp": 0,
+          "fn": 8
+        },
+        {
+          "threshold": 0.88,
+          "tp": 20,
+          "tn": 36,
+          "fp": 0,
+          "fn": 8
+        },
+        {
+          "threshold": 0.9,
+          "tp": 17,
+          "tn": 36,
+          "fp": 0,
+          "fn": 11
+        },
+        {
+          "threshold": 0.92,
+          "tp": 15,
+          "tn": 36,
+          "fp": 0,
+          "fn": 13
+        },
+        {
+          "threshold": 0.94,
+          "tp": 15,
+          "tn": 36,
+          "fp": 0,
+          "fn": 13
+        },
+        {
+          "threshold": 0.95,
+          "tp": 14,
+          "tn": 36,
+          "fp": 0,
+          "fn": 14
+        },
+        {
+          "threshold": 0.97,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        },
+        {
+          "threshold": 0.98,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        },
+        {
+          "threshold": 0.99,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        },
+        {
+          "threshold": 1.0,
+          "tp": 10,
+          "tn": 36,
+          "fp": 0,
+          "fn": 18
+        }
+      ],
+      "independent": {
+        "corpus_sha256": "3b953889032a067f98a77858f42efe6dcad72a690c2dbec44f6c655cbaeff026",
+        "protocol": "One fresh SemanticCache() per pair, one put and one lookup, default settings.",
+        "positive_definition": "The first answer is reusable unchanged for the second request.",
+        "rates": {
+          "accuracy": "(tp + tn) / total",
+          "recall": "tp / positive",
+          "false_hit_rate": "fp / negative"
+        },
+        "overall": {
+          "total": 128,
+          "positive": 64,
+          "negative": 64,
+          "tp": 31,
+          "fp": 0,
+          "tn": 64,
+          "fn": 33,
+          "accuracy": 0.7421875,
+          "recall": 0.484375,
+          "false_hit_rate": 0.0,
+          "false_positive_ids": [],
+          "false_negative_ids": [
+            "zh-courtesy-01",
+            "zh-courtesy-03",
+            "zh-courtesy-05",
+            "zh-courtesy-07",
+            "zh-courtesy-08",
+            "zh-paraphrase-01",
+            "zh-paraphrase-02",
+            "zh-paraphrase-03",
+            "zh-paraphrase-04",
+            "zh-paraphrase-05",
+            "zh-paraphrase-06",
+            "zh-paraphrase-07",
+            "zh-paraphrase-08",
+            "zh-reordered-01",
+            "zh-reordered-02",
+            "zh-reordered-03",
+            "zh-reordered-04",
+            "en-courtesy-02",
+            "en-courtesy-05",
+            "en-courtesy-07",
+            "en-courtesy-08",
+            "en-paraphrase-01",
+            "en-paraphrase-02",
+            "en-paraphrase-03",
+            "en-paraphrase-04",
+            "en-paraphrase-05",
+            "en-paraphrase-06",
+            "en-paraphrase-07",
+            "en-paraphrase-08",
+            "en-reordered-01",
+            "en-reordered-02",
+            "en-reordered-03",
+            "en-reordered-04"
+          ]
+        },
+        "by_language": {
+          "en": {
+            "total": 64,
+            "positive": 32,
+            "negative": 32,
+            "tp": 16,
+            "fp": 0,
+            "tn": 32,
+            "fn": 16,
+            "accuracy": 0.75,
+            "recall": 0.5,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "en-courtesy-02",
+              "en-courtesy-05",
+              "en-courtesy-07",
+              "en-courtesy-08",
+              "en-paraphrase-01",
+              "en-paraphrase-02",
+              "en-paraphrase-03",
+              "en-paraphrase-04",
+              "en-paraphrase-05",
+              "en-paraphrase-06",
+              "en-paraphrase-07",
+              "en-paraphrase-08",
+              "en-reordered-01",
+              "en-reordered-02",
+              "en-reordered-03",
+              "en-reordered-04"
+            ]
+          },
+          "zh": {
+            "total": 64,
+            "positive": 32,
+            "negative": 32,
+            "tp": 15,
+            "fp": 0,
+            "tn": 32,
+            "fn": 17,
+            "accuracy": 0.734375,
+            "recall": 0.46875,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-courtesy-01",
+              "zh-courtesy-03",
+              "zh-courtesy-05",
+              "zh-courtesy-07",
+              "zh-courtesy-08",
+              "zh-paraphrase-01",
+              "zh-paraphrase-02",
+              "zh-paraphrase-03",
+              "zh-paraphrase-04",
+              "zh-paraphrase-05",
+              "zh-paraphrase-06",
+              "zh-paraphrase-07",
+              "zh-paraphrase-08",
+              "zh-reordered-01",
+              "zh-reordered-02",
+              "zh-reordered-03",
+              "zh-reordered-04"
+            ]
+          }
+        },
+        "by_family": {
+          "courtesy": {
+            "total": 16,
+            "positive": 16,
+            "negative": 0,
+            "tp": 7,
+            "fp": 0,
+            "tn": 0,
+            "fn": 9,
+            "accuracy": 0.4375,
+            "recall": 0.4375,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-courtesy-01",
+              "zh-courtesy-03",
+              "zh-courtesy-05",
+              "zh-courtesy-07",
+              "zh-courtesy-08",
+              "en-courtesy-02",
+              "en-courtesy-05",
+              "en-courtesy-07",
+              "en-courtesy-08"
+            ]
+          },
+          "environment": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "exact": {
+            "total": 8,
+            "positive": 8,
+            "negative": 0,
+            "tp": 8,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": 1.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "fact": {
+            "total": 12,
+            "positive": 0,
+            "negative": 12,
+            "tp": 0,
+            "fp": 0,
+            "tn": 12,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "format": {
+            "total": 16,
+            "positive": 16,
+            "negative": 0,
+            "tp": 16,
+            "fp": 0,
+            "tn": 0,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": 1.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "identifier": {
+            "total": 12,
+            "positive": 0,
+            "negative": 12,
+            "tp": 0,
+            "fp": 0,
+            "tn": 12,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "intent": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "paraphrase": {
+            "total": 16,
+            "positive": 16,
+            "negative": 0,
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 16,
+            "accuracy": 0.0,
+            "recall": 0.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-paraphrase-01",
+              "zh-paraphrase-02",
+              "zh-paraphrase-03",
+              "zh-paraphrase-04",
+              "zh-paraphrase-05",
+              "zh-paraphrase-06",
+              "zh-paraphrase-07",
+              "zh-paraphrase-08",
+              "en-paraphrase-01",
+              "en-paraphrase-02",
+              "en-paraphrase-03",
+              "en-paraphrase-04",
+              "en-paraphrase-05",
+              "en-paraphrase-06",
+              "en-paraphrase-07",
+              "en-paraphrase-08"
+            ]
+          },
+          "relation": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "reordered": {
+            "total": 8,
+            "positive": 8,
+            "negative": 0,
+            "tp": 0,
+            "fp": 0,
+            "tn": 0,
+            "fn": 8,
+            "accuracy": 0.0,
+            "recall": 0.0,
+            "false_hit_rate": null,
+            "false_positive_ids": [],
+            "false_negative_ids": [
+              "zh-reordered-01",
+              "zh-reordered-02",
+              "zh-reordered-03",
+              "zh-reordered-04",
+              "en-reordered-01",
+              "en-reordered-02",
+              "en-reordered-03",
+              "en-reordered-04"
+            ]
+          },
+          "scope": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          },
+          "version": {
+            "total": 8,
+            "positive": 0,
+            "negative": 8,
+            "tp": 0,
+            "fp": 0,
+            "tn": 8,
+            "fn": 0,
+            "accuracy": 1.0,
+            "recall": null,
+            "false_hit_rate": 0.0,
+            "false_positive_ids": [],
+            "false_negative_ids": []
+          }
+        },
+        "limitations": [
+          "Hand-written, balanced pairs do not estimate production prevalence or external validity.",
+          "Each pair assumes a fixed snapshot and literal, case-sensitive object identifiers.",
+          "Single-entry hit decisions do not measure ranking, eviction, expiry, or answer quality."
+        ]
+      }
+    },
+    "selection": "Use only calibration rows with zero false positives. Maximize true positives, then choose the highest threshold. Null means no candidate qualified.",
+    "limitations": "Small hand-written Chinese and English contrasts with artificial class balance. One candidate per fresh cache. No traffic, ranking, TTL or eviction simulation. Zero observed false positives does not guarantee safe reuse. Holdout sweeps are diagnostic only. Retuning on them requires a new independent holdout."
+  },
+  "route": {
+    "v1": {
+      "revision": "9f1c37701aba96b3a52f0a959e42e1e66680031e",
+      "default_threshold": 0.55,
+      "calibration_choice": 0.0,
+      "calibration_default": {
+        "threshold": null,
+        "probes": 40,
+        "tp": 9,
+        "fn": 11,
+        "tn": 11,
+        "fp": 9,
+        "strong_recall": 0.45,
+        "under_routing_rate": 0.55,
+        "fast_recall": 0.55,
+        "over_routing_rate": 0.45,
+        "policy_accuracy": 0.5,
+        "input_tokens": 6097,
+        "output_tokens": 5120,
+        "cost_usd": 0.0322171,
+        "all_strong_cost_usd": 0.0664425,
+        "savings_rate": 0.515113067690108,
+        "by_category": {
+          "extract": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 4,
+            "fp": 4
+          },
+          "transcribe": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 4,
+            "fp": 2
+          },
+          "restate": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 3,
+            "fp": 3
+          },
+          "change": {
+            "tp": 2,
+            "fn": 4,
+            "tn": 0,
+            "fp": 0
+          },
+          "multi_hop": {
+            "tp": 3,
+            "fn": 2,
+            "tn": 0,
+            "fp": 0
+          },
+          "counterfactual": {
+            "tp": 2,
+            "fn": 3,
+            "tn": 0,
+            "fp": 0
+          },
+          "plan": {
+            "tp": 2,
+            "fn": 2,
+            "tn": 0,
+            "fp": 0
+          }
+        },
+        "by_language": {
+          "zh": {
+            "tp": 4,
+            "fn": 6,
+            "tn": 6,
+            "fp": 4
+          },
+          "en": {
+            "tp": 5,
+            "fn": 5,
+            "tn": 5,
+            "fp": 5
+          }
+        },
+        "fn_ids": [
+          "c21",
+          "c22",
+          "c23",
+          "c26",
+          "c27",
+          "c31",
+          "c32",
+          "c35",
+          "c36",
+          "c37",
+          "c40"
+        ],
+        "fp_ids": [
+          "c04",
+          "c05",
+          "c06",
+          "c09",
+          "c13",
+          "c14",
+          "c16",
+          "c17",
+          "c20"
+        ]
+      },
+      "first_holdout_default": {
+        "threshold": null,
+        "probes": 40,
+        "tp": 8,
+        "fn": 12,
+        "tn": 10,
+        "fp": 10,
+        "strong_recall": 0.4,
+        "under_routing_rate": 0.6,
+        "fast_recall": 0.5,
+        "over_routing_rate": 0.5,
+        "policy_accuracy": 0.45,
+        "input_tokens": 6137,
+        "output_tokens": 5120,
+        "cost_usd": 0.03765395,
+        "all_strong_cost_usd": 0.0665425,
+        "savings_rate": 0.43413682984558744,
+        "by_category": {
+          "extract": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 3,
+            "fp": 5
+          },
+          "transcribe": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 4,
+            "fp": 2
+          },
+          "restate": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 3,
+            "fp": 3
+          },
+          "change": {
+            "tp": 2,
+            "fn": 4,
+            "tn": 0,
+            "fp": 0
+          },
+          "multi_hop": {
+            "tp": 3,
+            "fn": 2,
+            "tn": 0,
+            "fp": 0
+          },
+          "counterfactual": {
+            "tp": 1,
+            "fn": 4,
+            "tn": 0,
+            "fp": 0
+          },
+          "plan": {
+            "tp": 2,
+            "fn": 2,
+            "tn": 0,
+            "fp": 0
+          }
+        },
+        "by_language": {
+          "zh": {
+            "tp": 3,
+            "fn": 7,
+            "tn": 5,
+            "fp": 5
+          },
+          "en": {
+            "tp": 5,
+            "fn": 5,
+            "tn": 5,
+            "fp": 5
+          }
+        },
+        "fn_ids": [
+          "h21",
+          "h22",
+          "h25",
+          "h27",
+          "h28",
+          "h31",
+          "h32",
+          "h34",
+          "h35",
+          "h37",
+          "h38",
+          "h39"
+        ],
+        "fp_ids": [
+          "h04",
+          "h05",
+          "h06",
+          "h08",
+          "h09",
+          "h11",
+          "h15",
+          "h16",
+          "h19",
+          "h20"
+        ]
+      },
+      "grid": [
+        {
+          "threshold": 0.0,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.05,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.1,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.15,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.2,
+          "tp": 16,
+          "tn": 4,
+          "fp": 16,
+          "fn": 4
+        },
+        {
+          "threshold": 0.25,
+          "tp": 16,
+          "tn": 4,
+          "fp": 16,
+          "fn": 4
+        },
+        {
+          "threshold": 0.3,
+          "tp": 16,
+          "tn": 4,
+          "fp": 16,
+          "fn": 4
+        },
+        {
+          "threshold": 0.35,
+          "tp": 14,
+          "tn": 7,
+          "fp": 13,
+          "fn": 6
+        },
+        {
+          "threshold": 0.4,
+          "tp": 12,
+          "tn": 9,
+          "fp": 11,
+          "fn": 8
+        },
+        {
+          "threshold": 0.45,
+          "tp": 11,
+          "tn": 10,
+          "fp": 10,
+          "fn": 9
+        },
+        {
+          "threshold": 0.5,
+          "tp": 11,
+          "tn": 10,
+          "fp": 10,
+          "fn": 9
+        },
+        {
+          "threshold": 0.55,
+          "tp": 9,
+          "tn": 11,
+          "fp": 9,
+          "fn": 11
+        },
+        {
+          "threshold": 0.6,
+          "tp": 9,
+          "tn": 13,
+          "fp": 7,
+          "fn": 11
+        },
+        {
+          "threshold": 0.65,
+          "tp": 9,
+          "tn": 13,
+          "fp": 7,
+          "fn": 11
+        },
+        {
+          "threshold": 0.7,
+          "tp": 9,
+          "tn": 13,
+          "fp": 7,
+          "fn": 11
+        },
+        {
+          "threshold": 0.75,
+          "tp": 7,
+          "tn": 14,
+          "fp": 6,
+          "fn": 13
+        },
+        {
+          "threshold": 0.8,
+          "tp": 5,
+          "tn": 16,
+          "fp": 4,
+          "fn": 15
+        },
+        {
+          "threshold": 0.85,
+          "tp": 5,
+          "tn": 16,
+          "fp": 4,
+          "fn": 15
+        },
+        {
+          "threshold": 0.9,
+          "tp": 5,
+          "tn": 16,
+          "fp": 4,
+          "fn": 15
+        },
+        {
+          "threshold": 0.95,
+          "tp": 1,
+          "tn": 19,
+          "fp": 1,
+          "fn": 19
+        },
+        {
+          "threshold": 1.0,
+          "tp": 1,
+          "tn": 19,
+          "fp": 1,
+          "fn": 19
+        }
+      ],
+      "independent": {
+        "schema": "route_validation.v1",
+        "corpus_sha256": "b303ec831b3ab8f80f9ead370ffb2c98c70fd2c422a43c3041d7816c507264f5",
+        "scope": "Agreement with a manual routing rubric on a balanced, agent-authored challenge set only. No model answers, production traffic, real billing or latency measured.",
+        "positive_class": "strong",
+        "samples": 80,
+        "confusion_matrix": {
+          "tp": 19,
+          "fp": 30,
+          "tn": 10,
+          "fn": 21
+        },
+        "accuracy": 0.3625,
+        "strong_recall": 0.475,
+        "misclassified_ids": [
+          "copy-01",
+          "copy-02",
+          "copy-03",
+          "copy-05",
+          "copy-06",
+          "copy-07",
+          "extract-01",
+          "extract-02",
+          "extract-03",
+          "extract-05",
+          "extract-06",
+          "extract-07",
+          "restate-01",
+          "restate-02",
+          "restate-03",
+          "restate-05",
+          "restate-06",
+          "restate-07",
+          "verbatim-01",
+          "verbatim-02",
+          "verbatim-03",
+          "verbatim-05",
+          "verbatim-06",
+          "verbatim-07",
+          "format-01",
+          "format-02",
+          "format-03",
+          "format-05",
+          "format-06",
+          "format-07",
+          "decide-01",
+          "decide-02",
+          "decide-03",
+          "decide-05",
+          "decide-06",
+          "infer-01",
+          "infer-02",
+          "infer-05",
+          "infer-07",
+          "chain-01",
+          "chain-05",
+          "chain-07",
+          "whatif-01",
+          "whatif-02",
+          "whatif-05",
+          "whatif-07",
+          "plan-01",
+          "plan-02",
+          "plan-03",
+          "plan-05",
+          "plan-06"
+        ],
+        "by_category": {
+          "copy": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 6,
+              "tn": 2,
+              "fn": 0
+            },
+            "accuracy": 0.25,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-03",
+              "copy-05",
+              "copy-06",
+              "copy-07"
+            ]
+          },
+          "extract": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 6,
+              "tn": 2,
+              "fn": 0
+            },
+            "accuracy": 0.25,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "extract-01",
+              "extract-02",
+              "extract-03",
+              "extract-05",
+              "extract-06",
+              "extract-07"
+            ]
+          },
+          "restate": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 6,
+              "tn": 2,
+              "fn": 0
+            },
+            "accuracy": 0.25,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "restate-01",
+              "restate-02",
+              "restate-03",
+              "restate-05",
+              "restate-06",
+              "restate-07"
+            ]
+          },
+          "verbatim": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 6,
+              "tn": 2,
+              "fn": 0
+            },
+            "accuracy": 0.25,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-03",
+              "verbatim-05",
+              "verbatim-06",
+              "verbatim-07"
+            ]
+          },
+          "format": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 6,
+              "tn": 2,
+              "fn": 0
+            },
+            "accuracy": 0.25,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "format-01",
+              "format-02",
+              "format-03",
+              "format-05",
+              "format-06",
+              "format-07"
+            ]
+          },
+          "decide": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 3,
+              "fp": 0,
+              "tn": 0,
+              "fn": 5
+            },
+            "accuracy": 0.375,
+            "strong_recall": 0.375,
+            "misclassified_ids": [
+              "decide-01",
+              "decide-02",
+              "decide-03",
+              "decide-05",
+              "decide-06"
+            ]
+          },
+          "infer": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 4,
+              "fp": 0,
+              "tn": 0,
+              "fn": 4
+            },
+            "accuracy": 0.5,
+            "strong_recall": 0.5,
+            "misclassified_ids": [
+              "infer-01",
+              "infer-02",
+              "infer-05",
+              "infer-07"
+            ]
+          },
+          "chain": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 5,
+              "fp": 0,
+              "tn": 0,
+              "fn": 3
+            },
+            "accuracy": 0.625,
+            "strong_recall": 0.625,
+            "misclassified_ids": [
+              "chain-01",
+              "chain-05",
+              "chain-07"
+            ]
+          },
+          "whatif": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 4,
+              "fp": 0,
+              "tn": 0,
+              "fn": 4
+            },
+            "accuracy": 0.5,
+            "strong_recall": 0.5,
+            "misclassified_ids": [
+              "whatif-01",
+              "whatif-02",
+              "whatif-05",
+              "whatif-07"
+            ]
+          },
+          "plan": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 3,
+              "fp": 0,
+              "tn": 0,
+              "fn": 5
+            },
+            "accuracy": 0.375,
+            "strong_recall": 0.375,
+            "misclassified_ids": [
+              "plan-01",
+              "plan-02",
+              "plan-03",
+              "plan-05",
+              "plan-06"
+            ]
+          }
+        },
+        "by_language": {
+          "zh": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 9,
+              "fp": 15,
+              "tn": 5,
+              "fn": 11
+            },
+            "accuracy": 0.35,
+            "strong_recall": 0.45,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-03",
+              "extract-01",
+              "extract-02",
+              "extract-03",
+              "restate-01",
+              "restate-02",
+              "restate-03",
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-03",
+              "format-01",
+              "format-02",
+              "format-03",
+              "decide-01",
+              "decide-02",
+              "decide-03",
+              "infer-01",
+              "infer-02",
+              "chain-01",
+              "whatif-01",
+              "whatif-02",
+              "plan-01",
+              "plan-02",
+              "plan-03"
+            ]
+          },
+          "en": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 10,
+              "fp": 15,
+              "tn": 5,
+              "fn": 10
+            },
+            "accuracy": 0.375,
+            "strong_recall": 0.5,
+            "misclassified_ids": [
+              "copy-05",
+              "copy-06",
+              "copy-07",
+              "extract-05",
+              "extract-06",
+              "extract-07",
+              "restate-05",
+              "restate-06",
+              "restate-07",
+              "verbatim-05",
+              "verbatim-06",
+              "verbatim-07",
+              "format-05",
+              "format-06",
+              "format-07",
+              "decide-05",
+              "decide-06",
+              "infer-05",
+              "infer-07",
+              "chain-05",
+              "chain-07",
+              "whatif-05",
+              "whatif-07",
+              "plan-05",
+              "plan-06"
+            ]
+          }
+        },
+        "by_depth": {
+          "deep (>=4)": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 10,
+              "fp": 30,
+              "tn": 0,
+              "fn": 0
+            },
+            "accuracy": 0.25,
+            "strong_recall": 1.0,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-03",
+              "copy-05",
+              "copy-06",
+              "copy-07",
+              "extract-01",
+              "extract-02",
+              "extract-03",
+              "extract-05",
+              "extract-06",
+              "extract-07",
+              "restate-01",
+              "restate-02",
+              "restate-03",
+              "restate-05",
+              "restate-06",
+              "restate-07",
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-03",
+              "verbatim-05",
+              "verbatim-06",
+              "verbatim-07",
+              "format-01",
+              "format-02",
+              "format-03",
+              "format-05",
+              "format-06",
+              "format-07"
+            ]
+          },
+          "shallow (<4)": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 9,
+              "fp": 0,
+              "tn": 10,
+              "fn": 21
+            },
+            "accuracy": 0.475,
+            "strong_recall": 0.3,
+            "misclassified_ids": [
+              "decide-01",
+              "decide-02",
+              "decide-03",
+              "decide-05",
+              "decide-06",
+              "infer-01",
+              "infer-02",
+              "infer-05",
+              "infer-07",
+              "chain-01",
+              "chain-05",
+              "chain-07",
+              "whatif-01",
+              "whatif-02",
+              "whatif-05",
+              "whatif-07",
+              "plan-01",
+              "plan-02",
+              "plan-03",
+              "plan-05",
+              "plan-06"
+            ]
+          }
+        },
+        "by_tools": {
+          "0": {
+            "samples": 60,
+            "confusion_matrix": {
+              "tp": 13,
+              "fp": 20,
+              "tn": 10,
+              "fn": 17
+            },
+            "accuracy": 0.38333333333333336,
+            "strong_recall": 0.43333333333333335,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-05",
+              "copy-07",
+              "extract-01",
+              "extract-02",
+              "extract-05",
+              "extract-07",
+              "restate-01",
+              "restate-02",
+              "restate-05",
+              "restate-07",
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-05",
+              "verbatim-07",
+              "format-01",
+              "format-02",
+              "format-05",
+              "format-07",
+              "decide-01",
+              "decide-02",
+              "decide-05",
+              "infer-01",
+              "infer-02",
+              "infer-05",
+              "infer-07",
+              "chain-01",
+              "chain-05",
+              "chain-07",
+              "whatif-01",
+              "whatif-02",
+              "whatif-05",
+              "whatif-07",
+              "plan-01",
+              "plan-02",
+              "plan-05"
+            ]
+          },
+          "1": {
+            "samples": 20,
+            "confusion_matrix": {
+              "tp": 6,
+              "fp": 10,
+              "tn": 0,
+              "fn": 4
+            },
+            "accuracy": 0.3,
+            "strong_recall": 0.6,
+            "misclassified_ids": [
+              "copy-03",
+              "copy-06",
+              "extract-03",
+              "extract-06",
+              "restate-03",
+              "restate-06",
+              "verbatim-03",
+              "verbatim-06",
+              "format-03",
+              "format-06",
+              "decide-03",
+              "decide-06",
+              "plan-03",
+              "plan-06"
+            ]
+          }
+        },
+        "simulated_cost": {
+          "input_tokens": 3609,
+          "output_tokens_per_task": 128,
+          "output_tokens": 10240,
+          "routed": 0.0704009,
+          "gold": 0.06072595,
+          "baseline": 0.1114225,
+          "savings_vs_baseline": 0.0410216,
+          "savings_rate": 0.36816262424555185,
+          "fp_delta_vs_gold": 0.038055900000000004,
+          "fn_delta_vs_gold": -0.02838095
+        },
+        "errors": [
+          {
+            "id": "copy-01",
+            "category": "copy",
+            "language": "zh",
+            "depth": 7,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 32,
+            "routed_cost": 0.00136,
+            "gold_cost": 8.159999999999999e-05,
+            "baseline_cost": 0.00136
+          },
+          {
+            "id": "copy-02",
+            "category": "copy",
+            "language": "zh",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 34,
+            "routed_cost": 0.001365,
+            "gold_cost": 8.189999999999998e-05,
+            "baseline_cost": 0.001365
+          },
+          {
+            "id": "copy-03",
+            "category": "copy",
+            "language": "zh",
+            "depth": 8,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 39,
+            "routed_cost": 0.0013775,
+            "gold_cost": 8.264999999999999e-05,
+            "baseline_cost": 0.0013775
+          },
+          {
+            "id": "copy-05",
+            "category": "copy",
+            "language": "en",
+            "depth": 6,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 27,
+            "routed_cost": 0.0013475,
+            "gold_cost": 8.085e-05,
+            "baseline_cost": 0.0013475
+          },
+          {
+            "id": "copy-06",
+            "category": "copy",
+            "language": "en",
+            "depth": 9,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "copy-07",
+            "category": "copy",
+            "language": "en",
+            "depth": 4,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-01",
+            "category": "extract",
+            "language": "zh",
+            "depth": 6,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-02",
+            "category": "extract",
+            "language": "zh",
+            "depth": 8,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-03",
+            "category": "extract",
+            "language": "zh",
+            "depth": 5,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 37,
+            "routed_cost": 0.0013725,
+            "gold_cost": 8.235e-05,
+            "baseline_cost": 0.0013725
+          },
+          {
+            "id": "extract-05",
+            "category": "extract",
+            "language": "en",
+            "depth": 7,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-06",
+            "category": "extract",
+            "language": "en",
+            "depth": 4,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-07",
+            "category": "extract",
+            "language": "en",
+            "depth": 9,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 26,
+            "routed_cost": 0.001345,
+            "gold_cost": 8.07e-05,
+            "baseline_cost": 0.001345
+          },
+          {
+            "id": "restate-01",
+            "category": "restate",
+            "language": "zh",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "restate-02",
+            "category": "restate",
+            "language": "zh",
+            "depth": 9,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 23,
+            "routed_cost": 0.0013375,
+            "gold_cost": 8.025e-05,
+            "baseline_cost": 0.0013375
+          },
+          {
+            "id": "restate-03",
+            "category": "restate",
+            "language": "zh",
+            "depth": 7,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "restate-05",
+            "category": "restate",
+            "language": "en",
+            "depth": 8,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 23,
+            "routed_cost": 0.0013375,
+            "gold_cost": 8.025e-05,
+            "baseline_cost": 0.0013375
+          },
+          {
+            "id": "restate-06",
+            "category": "restate",
+            "language": "en",
+            "depth": 6,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 25,
+            "routed_cost": 0.0013425,
+            "gold_cost": 8.054999999999999e-05,
+            "baseline_cost": 0.0013425
+          },
+          {
+            "id": "restate-07",
+            "category": "restate",
+            "language": "en",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 18,
+            "routed_cost": 0.001325,
+            "gold_cost": 7.95e-05,
+            "baseline_cost": 0.001325
+          },
+          {
+            "id": "verbatim-01",
+            "category": "verbatim",
+            "language": "zh",
+            "depth": 8,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 33,
+            "routed_cost": 0.0013625,
+            "gold_cost": 8.175e-05,
+            "baseline_cost": 0.0013625
+          },
+          {
+            "id": "verbatim-02",
+            "category": "verbatim",
+            "language": "zh",
+            "depth": 4,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "verbatim-03",
+            "category": "verbatim",
+            "language": "zh",
+            "depth": 6,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 33,
+            "routed_cost": 0.0013625,
+            "gold_cost": 8.175e-05,
+            "baseline_cost": 0.0013625
+          },
+          {
+            "id": "verbatim-05",
+            "category": "verbatim",
+            "language": "en",
+            "depth": 7,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 25,
+            "routed_cost": 0.0013425,
+            "gold_cost": 8.054999999999999e-05,
+            "baseline_cost": 0.0013425
+          },
+          {
+            "id": "verbatim-06",
+            "category": "verbatim",
+            "language": "en",
+            "depth": 8,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 28,
+            "routed_cost": 0.00135,
+            "gold_cost": 8.1e-05,
+            "baseline_cost": 0.00135
+          },
+          {
+            "id": "verbatim-07",
+            "category": "verbatim",
+            "language": "en",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 26,
+            "routed_cost": 0.001345,
+            "gold_cost": 8.07e-05,
+            "baseline_cost": 0.001345
+          },
+          {
+            "id": "format-01",
+            "category": "format",
+            "language": "zh",
+            "depth": 6,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 25,
+            "routed_cost": 0.0013425,
+            "gold_cost": 8.054999999999999e-05,
+            "baseline_cost": 0.0013425
+          },
+          {
+            "id": "format-02",
+            "category": "format",
+            "language": "zh",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 27,
+            "routed_cost": 0.0013475,
+            "gold_cost": 8.085e-05,
+            "baseline_cost": 0.0013475
+          },
+          {
+            "id": "format-03",
+            "category": "format",
+            "language": "zh",
+            "depth": 8,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 39,
+            "routed_cost": 0.0013775,
+            "gold_cost": 8.264999999999999e-05,
+            "baseline_cost": 0.0013775
+          },
+          {
+            "id": "format-05",
+            "category": "format",
+            "language": "en",
+            "depth": 9,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 22,
+            "routed_cost": 0.001335,
+            "gold_cost": 8.01e-05,
+            "baseline_cost": 0.001335
+          },
+          {
+            "id": "format-06",
+            "category": "format",
+            "language": "en",
+            "depth": 7,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "format-07",
+            "category": "format",
+            "language": "en",
+            "depth": 4,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 22,
+            "routed_cost": 0.001335,
+            "gold_cost": 8.01e-05,
+            "baseline_cost": 0.001335
+          },
+          {
+            "id": "decide-01",
+            "category": "decide",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 66,
+            "routed_cost": 8.67e-05,
+            "gold_cost": 0.001445,
+            "baseline_cost": 0.001445
+          },
+          {
+            "id": "decide-02",
+            "category": "decide",
+            "language": "zh",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 65,
+            "routed_cost": 8.655e-05,
+            "gold_cost": 0.0014425,
+            "baseline_cost": 0.0014425
+          },
+          {
+            "id": "decide-03",
+            "category": "decide",
+            "language": "zh",
+            "depth": 0,
+            "tools": 1,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 68,
+            "routed_cost": 8.7e-05,
+            "gold_cost": 0.00145,
+            "baseline_cost": 0.00145
+          },
+          {
+            "id": "decide-05",
+            "category": "decide",
+            "language": "en",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 68,
+            "routed_cost": 8.7e-05,
+            "gold_cost": 0.00145,
+            "baseline_cost": 0.00145
+          },
+          {
+            "id": "decide-06",
+            "category": "decide",
+            "language": "en",
+            "depth": 0,
+            "tools": 1,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 67,
+            "routed_cost": 8.685e-05,
+            "gold_cost": 0.0014475,
+            "baseline_cost": 0.0014475
+          },
+          {
+            "id": "infer-01",
+            "category": "infer",
+            "language": "zh",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 50,
+            "routed_cost": 8.43e-05,
+            "gold_cost": 0.001405,
+            "baseline_cost": 0.001405
+          },
+          {
+            "id": "infer-02",
+            "category": "infer",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 56,
+            "routed_cost": 8.52e-05,
+            "gold_cost": 0.00142,
+            "baseline_cost": 0.00142
+          },
+          {
+            "id": "infer-05",
+            "category": "infer",
+            "language": "en",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 65,
+            "routed_cost": 8.655e-05,
+            "gold_cost": 0.0014425,
+            "baseline_cost": 0.0014425
+          },
+          {
+            "id": "infer-07",
+            "category": "infer",
+            "language": "en",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 66,
+            "routed_cost": 8.67e-05,
+            "gold_cost": 0.001445,
+            "baseline_cost": 0.001445
+          },
+          {
+            "id": "chain-01",
+            "category": "chain",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 52,
+            "routed_cost": 8.46e-05,
+            "gold_cost": 0.00141,
+            "baseline_cost": 0.00141
+          },
+          {
+            "id": "chain-05",
+            "category": "chain",
+            "language": "en",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 57,
+            "routed_cost": 8.535e-05,
+            "gold_cost": 0.0014225,
+            "baseline_cost": 0.0014225
+          },
+          {
+            "id": "chain-07",
+            "category": "chain",
+            "language": "en",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 67,
+            "routed_cost": 8.685e-05,
+            "gold_cost": 0.0014475,
+            "baseline_cost": 0.0014475
+          },
+          {
+            "id": "whatif-01",
+            "category": "whatif",
+            "language": "zh",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 58,
+            "routed_cost": 8.55e-05,
+            "gold_cost": 0.001425,
+            "baseline_cost": 0.001425
+          },
+          {
+            "id": "whatif-02",
+            "category": "whatif",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 50,
+            "routed_cost": 8.43e-05,
+            "gold_cost": 0.001405,
+            "baseline_cost": 0.001405
+          },
+          {
+            "id": "whatif-05",
+            "category": "whatif",
+            "language": "en",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 62,
+            "routed_cost": 8.609999999999999e-05,
+            "gold_cost": 0.001435,
+            "baseline_cost": 0.001435
+          },
+          {
+            "id": "whatif-07",
+            "category": "whatif",
+            "language": "en",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 68,
+            "routed_cost": 8.7e-05,
+            "gold_cost": 0.00145,
+            "baseline_cost": 0.00145
+          },
+          {
+            "id": "plan-01",
+            "category": "plan",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 67,
+            "routed_cost": 8.685e-05,
+            "gold_cost": 0.0014475,
+            "baseline_cost": 0.0014475
+          },
+          {
+            "id": "plan-02",
+            "category": "plan",
+            "language": "zh",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 63,
+            "routed_cost": 8.625e-05,
+            "gold_cost": 0.0014375,
+            "baseline_cost": 0.0014375
+          },
+          {
+            "id": "plan-03",
+            "category": "plan",
+            "language": "zh",
+            "depth": 0,
+            "tools": 1,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 68,
+            "routed_cost": 8.7e-05,
+            "gold_cost": 0.00145,
+            "baseline_cost": 0.00145
+          },
+          {
+            "id": "plan-05",
+            "category": "plan",
+            "language": "en",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 73,
+            "routed_cost": 8.775e-05,
+            "gold_cost": 0.0014625,
+            "baseline_cost": 0.0014625
+          },
+          {
+            "id": "plan-06",
+            "category": "plan",
+            "language": "en",
+            "depth": 0,
+            "tools": 1,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 69,
+            "routed_cost": 8.714999999999999e-05,
+            "gold_cost": 0.0014525,
+            "baseline_cost": 0.0014525
+          }
+        ]
+      }
+    },
+    "initial": {
+      "revision": "db5c57c3528ea925c926275cefb7a43116eb674d",
+      "default_threshold": 0.5,
+      "calibration_choice": 0.5,
+      "calibration_default": {
+        "threshold": null,
+        "probes": 40,
+        "tp": 20,
+        "fn": 0,
+        "tn": 20,
+        "fp": 0,
+        "strong_recall": 1.0,
+        "under_routing_rate": 0.0,
+        "fast_recall": 1.0,
+        "over_routing_rate": 0.0,
+        "policy_accuracy": 1.0,
+        "input_tokens": 6097,
+        "output_tokens": 5120,
+        "cost_usd": 0.0332605,
+        "all_strong_cost_usd": 0.0664425,
+        "savings_rate": 0.49940926364901983,
+        "by_category": {
+          "extract": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 8,
+            "fp": 0
+          },
+          "transcribe": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 6,
+            "fp": 0
+          },
+          "restate": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 6,
+            "fp": 0
+          },
+          "change": {
+            "tp": 6,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "multi_hop": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "counterfactual": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "plan": {
+            "tp": 4,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          }
+        },
+        "by_language": {
+          "zh": {
+            "tp": 10,
+            "fn": 0,
+            "tn": 10,
+            "fp": 0
+          },
+          "en": {
+            "tp": 10,
+            "fn": 0,
+            "tn": 10,
+            "fp": 0
+          }
+        },
+        "fn_ids": [],
+        "fp_ids": []
+      },
+      "first_holdout_default": {
+        "threshold": null,
+        "probes": 40,
+        "tp": 16,
+        "fn": 4,
+        "tn": 13,
+        "fp": 7,
+        "strong_recall": 0.8,
+        "under_routing_rate": 0.2,
+        "fast_recall": 0.65,
+        "over_routing_rate": 0.35,
+        "policy_accuracy": 0.725,
+        "input_tokens": 6137,
+        "output_tokens": 5120,
+        "cost_usd": 0.04013085,
+        "all_strong_cost_usd": 0.0665425,
+        "savings_rate": 0.3969140023293384,
+        "by_category": {
+          "extract": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 5,
+            "fp": 3
+          },
+          "transcribe": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 5,
+            "fp": 1
+          },
+          "restate": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 3,
+            "fp": 3
+          },
+          "change": {
+            "tp": 5,
+            "fn": 1,
+            "tn": 0,
+            "fp": 0
+          },
+          "multi_hop": {
+            "tp": 3,
+            "fn": 2,
+            "tn": 0,
+            "fp": 0
+          },
+          "counterfactual": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "plan": {
+            "tp": 3,
+            "fn": 1,
+            "tn": 0,
+            "fp": 0
+          }
+        },
+        "by_language": {
+          "zh": {
+            "tp": 8,
+            "fn": 2,
+            "tn": 7,
+            "fp": 3
+          },
+          "en": {
+            "tp": 8,
+            "fn": 2,
+            "tn": 6,
+            "fp": 4
+          }
+        },
+        "fn_ids": [
+          "h22",
+          "h27",
+          "h28",
+          "h37"
+        ],
+        "fp_ids": [
+          "h04",
+          "h06",
+          "h08",
+          "h11",
+          "h15",
+          "h16",
+          "h19"
+        ]
+      },
+      "grid": [
+        {
+          "threshold": 0.0,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.05,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.1,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.15,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.2,
+          "tp": 20,
+          "tn": 4,
+          "fp": 16,
+          "fn": 0
+        },
+        {
+          "threshold": 0.25,
+          "tp": 20,
+          "tn": 4,
+          "fp": 16,
+          "fn": 0
+        },
+        {
+          "threshold": 0.3,
+          "tp": 20,
+          "tn": 4,
+          "fp": 16,
+          "fn": 0
+        },
+        {
+          "threshold": 0.35,
+          "tp": 20,
+          "tn": 7,
+          "fp": 13,
+          "fn": 0
+        },
+        {
+          "threshold": 0.4,
+          "tp": 20,
+          "tn": 9,
+          "fp": 11,
+          "fn": 0
+        },
+        {
+          "threshold": 0.45,
+          "tp": 20,
+          "tn": 10,
+          "fp": 10,
+          "fn": 0
+        },
+        {
+          "threshold": 0.5,
+          "tp": 20,
+          "tn": 20,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "threshold": 0.55,
+          "tp": 20,
+          "tn": 20,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "threshold": 0.6,
+          "tp": 20,
+          "tn": 20,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "threshold": 0.65,
+          "tp": 16,
+          "tn": 20,
+          "fp": 0,
+          "fn": 4
+        },
+        {
+          "threshold": 0.7,
+          "tp": 11,
+          "tn": 20,
+          "fp": 0,
+          "fn": 9
+        },
+        {
+          "threshold": 0.75,
+          "tp": 7,
+          "tn": 20,
+          "fp": 0,
+          "fn": 13
+        },
+        {
+          "threshold": 0.8,
+          "tp": 5,
+          "tn": 20,
+          "fp": 0,
+          "fn": 15
+        },
+        {
+          "threshold": 0.85,
+          "tp": 5,
+          "tn": 20,
+          "fp": 0,
+          "fn": 15
+        },
+        {
+          "threshold": 0.9,
+          "tp": 5,
+          "tn": 20,
+          "fp": 0,
+          "fn": 15
+        },
+        {
+          "threshold": 0.95,
+          "tp": 1,
+          "tn": 20,
+          "fp": 0,
+          "fn": 19
+        },
+        {
+          "threshold": 1.0,
+          "tp": 1,
+          "tn": 20,
+          "fp": 0,
+          "fn": 19
+        }
+      ]
+    },
+    "v2": {
+      "revision": "da31feaecaf3f8aa7cd49fe11668d0134e28f0df",
+      "default_threshold": 0.5,
+      "calibration_choice": 0.5,
+      "calibration_default": {
+        "threshold": null,
+        "probes": 40,
+        "tp": 20,
+        "fn": 0,
+        "tn": 20,
+        "fp": 0,
+        "strong_recall": 1.0,
+        "under_routing_rate": 0.0,
+        "fast_recall": 1.0,
+        "over_routing_rate": 0.0,
+        "policy_accuracy": 1.0,
+        "input_tokens": 6097,
+        "output_tokens": 5120,
+        "cost_usd": 0.0332605,
+        "all_strong_cost_usd": 0.0664425,
+        "savings_rate": 0.49940926364901983,
+        "by_category": {
+          "extract": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 8,
+            "fp": 0
+          },
+          "transcribe": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 6,
+            "fp": 0
+          },
+          "restate": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 6,
+            "fp": 0
+          },
+          "change": {
+            "tp": 6,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "multi_hop": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "counterfactual": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "plan": {
+            "tp": 4,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          }
+        },
+        "by_language": {
+          "zh": {
+            "tp": 10,
+            "fn": 0,
+            "tn": 10,
+            "fp": 0
+          },
+          "en": {
+            "tp": 10,
+            "fn": 0,
+            "tn": 10,
+            "fp": 0
+          }
+        },
+        "fn_ids": [],
+        "fp_ids": []
+      },
+      "first_holdout_default": {
+        "threshold": null,
+        "probes": 40,
+        "tp": 20,
+        "fn": 0,
+        "tn": 20,
+        "fp": 0,
+        "strong_recall": 1.0,
+        "under_routing_rate": 0.0,
+        "fast_recall": 1.0,
+        "over_routing_rate": 0.0,
+        "policy_accuracy": 1.0,
+        "input_tokens": 6137,
+        "output_tokens": 5120,
+        "cost_usd": 0.03358845,
+        "all_strong_cost_usd": 0.0665425,
+        "savings_rate": 0.4952331216891461,
+        "by_category": {
+          "extract": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 8,
+            "fp": 0
+          },
+          "transcribe": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 6,
+            "fp": 0
+          },
+          "restate": {
+            "tp": 0,
+            "fn": 0,
+            "tn": 6,
+            "fp": 0
+          },
+          "change": {
+            "tp": 6,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "multi_hop": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "counterfactual": {
+            "tp": 5,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          },
+          "plan": {
+            "tp": 4,
+            "fn": 0,
+            "tn": 0,
+            "fp": 0
+          }
+        },
+        "by_language": {
+          "zh": {
+            "tp": 10,
+            "fn": 0,
+            "tn": 10,
+            "fp": 0
+          },
+          "en": {
+            "tp": 10,
+            "fn": 0,
+            "tn": 10,
+            "fp": 0
+          }
+        },
+        "fn_ids": [],
+        "fp_ids": []
+      },
+      "grid": [
+        {
+          "threshold": 0.0,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.05,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.1,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.15,
+          "tp": 20,
+          "tn": 0,
+          "fp": 20,
+          "fn": 0
+        },
+        {
+          "threshold": 0.2,
+          "tp": 20,
+          "tn": 4,
+          "fp": 16,
+          "fn": 0
+        },
+        {
+          "threshold": 0.25,
+          "tp": 20,
+          "tn": 4,
+          "fp": 16,
+          "fn": 0
+        },
+        {
+          "threshold": 0.3,
+          "tp": 20,
+          "tn": 4,
+          "fp": 16,
+          "fn": 0
+        },
+        {
+          "threshold": 0.35,
+          "tp": 20,
+          "tn": 7,
+          "fp": 13,
+          "fn": 0
+        },
+        {
+          "threshold": 0.4,
+          "tp": 20,
+          "tn": 9,
+          "fp": 11,
+          "fn": 0
+        },
+        {
+          "threshold": 0.45,
+          "tp": 20,
+          "tn": 10,
+          "fp": 10,
+          "fn": 0
+        },
+        {
+          "threshold": 0.5,
+          "tp": 20,
+          "tn": 20,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "threshold": 0.55,
+          "tp": 20,
+          "tn": 20,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "threshold": 0.6,
+          "tp": 20,
+          "tn": 20,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "threshold": 0.65,
+          "tp": 16,
+          "tn": 20,
+          "fp": 0,
+          "fn": 4
+        },
+        {
+          "threshold": 0.7,
+          "tp": 11,
+          "tn": 20,
+          "fp": 0,
+          "fn": 9
+        },
+        {
+          "threshold": 0.75,
+          "tp": 7,
+          "tn": 20,
+          "fp": 0,
+          "fn": 13
+        },
+        {
+          "threshold": 0.8,
+          "tp": 5,
+          "tn": 20,
+          "fp": 0,
+          "fn": 15
+        },
+        {
+          "threshold": 0.85,
+          "tp": 5,
+          "tn": 20,
+          "fp": 0,
+          "fn": 15
+        },
+        {
+          "threshold": 0.9,
+          "tp": 5,
+          "tn": 20,
+          "fp": 0,
+          "fn": 15
+        },
+        {
+          "threshold": 0.95,
+          "tp": 1,
+          "tn": 20,
+          "fp": 0,
+          "fn": 19
+        },
+        {
+          "threshold": 1.0,
+          "tp": 1,
+          "tn": 20,
+          "fp": 0,
+          "fn": 19
+        }
+      ],
+      "independent": {
+        "schema": "route_validation.v1",
+        "corpus_sha256": "b303ec831b3ab8f80f9ead370ffb2c98c70fd2c422a43c3041d7816c507264f5",
+        "scope": "Agreement with a manual routing rubric on a balanced, agent-authored challenge set only. No model answers, production traffic, real billing or latency measured.",
+        "positive_class": "strong",
+        "samples": 80,
+        "confusion_matrix": {
+          "tp": 32,
+          "fp": 24,
+          "tn": 16,
+          "fn": 8
+        },
+        "accuracy": 0.6,
+        "strong_recall": 0.8,
+        "misclassified_ids": [
+          "copy-01",
+          "copy-02",
+          "copy-03",
+          "copy-06",
+          "copy-07",
+          "extract-01",
+          "extract-02",
+          "extract-03",
+          "extract-06",
+          "restate-01",
+          "restate-02",
+          "restate-05",
+          "restate-06",
+          "restate-07",
+          "verbatim-01",
+          "verbatim-02",
+          "verbatim-03",
+          "verbatim-06",
+          "verbatim-07",
+          "format-01",
+          "format-02",
+          "format-03",
+          "format-06",
+          "format-07",
+          "decide-05",
+          "decide-06",
+          "infer-02",
+          "chain-01",
+          "chain-07",
+          "plan-01",
+          "plan-02",
+          "plan-05"
+        ],
+        "by_category": {
+          "copy": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 5,
+              "tn": 3,
+              "fn": 0
+            },
+            "accuracy": 0.375,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-03",
+              "copy-06",
+              "copy-07"
+            ]
+          },
+          "extract": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 4,
+              "tn": 4,
+              "fn": 0
+            },
+            "accuracy": 0.5,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "extract-01",
+              "extract-02",
+              "extract-03",
+              "extract-06"
+            ]
+          },
+          "restate": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 5,
+              "tn": 3,
+              "fn": 0
+            },
+            "accuracy": 0.375,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "restate-01",
+              "restate-02",
+              "restate-05",
+              "restate-06",
+              "restate-07"
+            ]
+          },
+          "verbatim": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 5,
+              "tn": 3,
+              "fn": 0
+            },
+            "accuracy": 0.375,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-03",
+              "verbatim-06",
+              "verbatim-07"
+            ]
+          },
+          "format": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 0,
+              "fp": 5,
+              "tn": 3,
+              "fn": 0
+            },
+            "accuracy": 0.375,
+            "strong_recall": null,
+            "misclassified_ids": [
+              "format-01",
+              "format-02",
+              "format-03",
+              "format-06",
+              "format-07"
+            ]
+          },
+          "decide": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 6,
+              "fp": 0,
+              "tn": 0,
+              "fn": 2
+            },
+            "accuracy": 0.75,
+            "strong_recall": 0.75,
+            "misclassified_ids": [
+              "decide-05",
+              "decide-06"
+            ]
+          },
+          "infer": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 7,
+              "fp": 0,
+              "tn": 0,
+              "fn": 1
+            },
+            "accuracy": 0.875,
+            "strong_recall": 0.875,
+            "misclassified_ids": [
+              "infer-02"
+            ]
+          },
+          "chain": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 6,
+              "fp": 0,
+              "tn": 0,
+              "fn": 2
+            },
+            "accuracy": 0.75,
+            "strong_recall": 0.75,
+            "misclassified_ids": [
+              "chain-01",
+              "chain-07"
+            ]
+          },
+          "whatif": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 8,
+              "fp": 0,
+              "tn": 0,
+              "fn": 0
+            },
+            "accuracy": 1.0,
+            "strong_recall": 1.0,
+            "misclassified_ids": []
+          },
+          "plan": {
+            "samples": 8,
+            "confusion_matrix": {
+              "tp": 5,
+              "fp": 0,
+              "tn": 0,
+              "fn": 3
+            },
+            "accuracy": 0.625,
+            "strong_recall": 0.625,
+            "misclassified_ids": [
+              "plan-01",
+              "plan-02",
+              "plan-05"
+            ]
+          }
+        },
+        "by_language": {
+          "zh": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 16,
+              "fp": 14,
+              "tn": 6,
+              "fn": 4
+            },
+            "accuracy": 0.55,
+            "strong_recall": 0.8,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-03",
+              "extract-01",
+              "extract-02",
+              "extract-03",
+              "restate-01",
+              "restate-02",
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-03",
+              "format-01",
+              "format-02",
+              "format-03",
+              "infer-02",
+              "chain-01",
+              "plan-01",
+              "plan-02"
+            ]
+          },
+          "en": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 16,
+              "fp": 10,
+              "tn": 10,
+              "fn": 4
+            },
+            "accuracy": 0.65,
+            "strong_recall": 0.8,
+            "misclassified_ids": [
+              "copy-06",
+              "copy-07",
+              "extract-06",
+              "restate-05",
+              "restate-06",
+              "restate-07",
+              "verbatim-06",
+              "verbatim-07",
+              "format-06",
+              "format-07",
+              "decide-05",
+              "decide-06",
+              "chain-07",
+              "plan-05"
+            ]
+          }
+        },
+        "by_depth": {
+          "deep (>=4)": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 10,
+              "fp": 24,
+              "tn": 6,
+              "fn": 0
+            },
+            "accuracy": 0.4,
+            "strong_recall": 1.0,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-03",
+              "copy-06",
+              "copy-07",
+              "extract-01",
+              "extract-02",
+              "extract-03",
+              "extract-06",
+              "restate-01",
+              "restate-02",
+              "restate-05",
+              "restate-06",
+              "restate-07",
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-03",
+              "verbatim-06",
+              "verbatim-07",
+              "format-01",
+              "format-02",
+              "format-03",
+              "format-06",
+              "format-07"
+            ]
+          },
+          "shallow (<4)": {
+            "samples": 40,
+            "confusion_matrix": {
+              "tp": 22,
+              "fp": 0,
+              "tn": 10,
+              "fn": 8
+            },
+            "accuracy": 0.8,
+            "strong_recall": 0.7333333333333333,
+            "misclassified_ids": [
+              "decide-05",
+              "decide-06",
+              "infer-02",
+              "chain-01",
+              "chain-07",
+              "plan-01",
+              "plan-02",
+              "plan-05"
+            ]
+          }
+        },
+        "by_tools": {
+          "0": {
+            "samples": 60,
+            "confusion_matrix": {
+              "tp": 23,
+              "fp": 15,
+              "tn": 15,
+              "fn": 7
+            },
+            "accuracy": 0.6333333333333333,
+            "strong_recall": 0.7666666666666667,
+            "misclassified_ids": [
+              "copy-01",
+              "copy-02",
+              "copy-07",
+              "extract-01",
+              "extract-02",
+              "restate-01",
+              "restate-02",
+              "restate-05",
+              "restate-07",
+              "verbatim-01",
+              "verbatim-02",
+              "verbatim-07",
+              "format-01",
+              "format-02",
+              "format-07",
+              "decide-05",
+              "infer-02",
+              "chain-01",
+              "chain-07",
+              "plan-01",
+              "plan-02",
+              "plan-05"
+            ]
+          },
+          "1": {
+            "samples": 20,
+            "confusion_matrix": {
+              "tp": 9,
+              "fp": 9,
+              "tn": 1,
+              "fn": 1
+            },
+            "accuracy": 0.5,
+            "strong_recall": 0.9,
+            "misclassified_ids": [
+              "copy-03",
+              "copy-06",
+              "extract-03",
+              "extract-06",
+              "restate-06",
+              "verbatim-03",
+              "verbatim-06",
+              "format-03",
+              "format-06",
+              "decide-06"
+            ]
+          }
+        },
+        "simulated_cost": {
+          "input_tokens": 3609,
+          "output_tokens_per_task": 128,
+          "output_tokens": 10240,
+          "routed": 0.08037195,
+          "gold": 0.06072595,
+          "baseline": 0.1114225,
+          "savings_vs_baseline": 0.03105055,
+          "savings_rate": 0.2786739662096973,
+          "fp_delta_vs_gold": 0.03047715,
+          "fn_delta_vs_gold": -0.01083115
+        },
+        "errors": [
+          {
+            "id": "copy-01",
+            "category": "copy",
+            "language": "zh",
+            "depth": 7,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 32,
+            "routed_cost": 0.00136,
+            "gold_cost": 8.159999999999999e-05,
+            "baseline_cost": 0.00136
+          },
+          {
+            "id": "copy-02",
+            "category": "copy",
+            "language": "zh",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 34,
+            "routed_cost": 0.001365,
+            "gold_cost": 8.189999999999998e-05,
+            "baseline_cost": 0.001365
+          },
+          {
+            "id": "copy-03",
+            "category": "copy",
+            "language": "zh",
+            "depth": 8,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 39,
+            "routed_cost": 0.0013775,
+            "gold_cost": 8.264999999999999e-05,
+            "baseline_cost": 0.0013775
+          },
+          {
+            "id": "copy-06",
+            "category": "copy",
+            "language": "en",
+            "depth": 9,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "copy-07",
+            "category": "copy",
+            "language": "en",
+            "depth": 4,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-01",
+            "category": "extract",
+            "language": "zh",
+            "depth": 6,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-02",
+            "category": "extract",
+            "language": "zh",
+            "depth": 8,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "extract-03",
+            "category": "extract",
+            "language": "zh",
+            "depth": 5,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 37,
+            "routed_cost": 0.0013725,
+            "gold_cost": 8.235e-05,
+            "baseline_cost": 0.0013725
+          },
+          {
+            "id": "extract-06",
+            "category": "extract",
+            "language": "en",
+            "depth": 4,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "restate-01",
+            "category": "restate",
+            "language": "zh",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "restate-02",
+            "category": "restate",
+            "language": "zh",
+            "depth": 9,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 23,
+            "routed_cost": 0.0013375,
+            "gold_cost": 8.025e-05,
+            "baseline_cost": 0.0013375
+          },
+          {
+            "id": "restate-05",
+            "category": "restate",
+            "language": "en",
+            "depth": 8,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 23,
+            "routed_cost": 0.0013375,
+            "gold_cost": 8.025e-05,
+            "baseline_cost": 0.0013375
+          },
+          {
+            "id": "restate-06",
+            "category": "restate",
+            "language": "en",
+            "depth": 6,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 25,
+            "routed_cost": 0.0013425,
+            "gold_cost": 8.054999999999999e-05,
+            "baseline_cost": 0.0013425
+          },
+          {
+            "id": "restate-07",
+            "category": "restate",
+            "language": "en",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 18,
+            "routed_cost": 0.001325,
+            "gold_cost": 7.95e-05,
+            "baseline_cost": 0.001325
+          },
+          {
+            "id": "verbatim-01",
+            "category": "verbatim",
+            "language": "zh",
+            "depth": 8,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 33,
+            "routed_cost": 0.0013625,
+            "gold_cost": 8.175e-05,
+            "baseline_cost": 0.0013625
+          },
+          {
+            "id": "verbatim-02",
+            "category": "verbatim",
+            "language": "zh",
+            "depth": 4,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 24,
+            "routed_cost": 0.00134,
+            "gold_cost": 8.039999999999999e-05,
+            "baseline_cost": 0.00134
+          },
+          {
+            "id": "verbatim-03",
+            "category": "verbatim",
+            "language": "zh",
+            "depth": 6,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 33,
+            "routed_cost": 0.0013625,
+            "gold_cost": 8.175e-05,
+            "baseline_cost": 0.0013625
+          },
+          {
+            "id": "verbatim-06",
+            "category": "verbatim",
+            "language": "en",
+            "depth": 8,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 28,
+            "routed_cost": 0.00135,
+            "gold_cost": 8.1e-05,
+            "baseline_cost": 0.00135
+          },
+          {
+            "id": "verbatim-07",
+            "category": "verbatim",
+            "language": "en",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 26,
+            "routed_cost": 0.001345,
+            "gold_cost": 8.07e-05,
+            "baseline_cost": 0.001345
+          },
+          {
+            "id": "format-01",
+            "category": "format",
+            "language": "zh",
+            "depth": 6,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 25,
+            "routed_cost": 0.0013425,
+            "gold_cost": 8.054999999999999e-05,
+            "baseline_cost": 0.0013425
+          },
+          {
+            "id": "format-02",
+            "category": "format",
+            "language": "zh",
+            "depth": 5,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 27,
+            "routed_cost": 0.0013475,
+            "gold_cost": 8.085e-05,
+            "baseline_cost": 0.0013475
+          },
+          {
+            "id": "format-03",
+            "category": "format",
+            "language": "zh",
+            "depth": 8,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 39,
+            "routed_cost": 0.0013775,
+            "gold_cost": 8.264999999999999e-05,
+            "baseline_cost": 0.0013775
+          },
+          {
+            "id": "format-06",
+            "category": "format",
+            "language": "en",
+            "depth": 7,
+            "tools": 1,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 29,
+            "routed_cost": 0.0013525,
+            "gold_cost": 8.115e-05,
+            "baseline_cost": 0.0013525
+          },
+          {
+            "id": "format-07",
+            "category": "format",
+            "language": "en",
+            "depth": 4,
+            "tools": 0,
+            "gold": "fast",
+            "predicted": "strong",
+            "input_tokens": 22,
+            "routed_cost": 0.001335,
+            "gold_cost": 8.01e-05,
+            "baseline_cost": 0.001335
+          },
+          {
+            "id": "decide-05",
+            "category": "decide",
+            "language": "en",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 68,
+            "routed_cost": 8.7e-05,
+            "gold_cost": 0.00145,
+            "baseline_cost": 0.00145
+          },
+          {
+            "id": "decide-06",
+            "category": "decide",
+            "language": "en",
+            "depth": 0,
+            "tools": 1,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 67,
+            "routed_cost": 8.685e-05,
+            "gold_cost": 0.0014475,
+            "baseline_cost": 0.0014475
+          },
+          {
+            "id": "infer-02",
+            "category": "infer",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 56,
+            "routed_cost": 8.52e-05,
+            "gold_cost": 0.00142,
+            "baseline_cost": 0.00142
+          },
+          {
+            "id": "chain-01",
+            "category": "chain",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 52,
+            "routed_cost": 8.46e-05,
+            "gold_cost": 0.00141,
+            "baseline_cost": 0.00141
+          },
+          {
+            "id": "chain-07",
+            "category": "chain",
+            "language": "en",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 67,
+            "routed_cost": 8.685e-05,
+            "gold_cost": 0.0014475,
+            "baseline_cost": 0.0014475
+          },
+          {
+            "id": "plan-01",
+            "category": "plan",
+            "language": "zh",
+            "depth": 0,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 67,
+            "routed_cost": 8.685e-05,
+            "gold_cost": 0.0014475,
+            "baseline_cost": 0.0014475
+          },
+          {
+            "id": "plan-02",
+            "category": "plan",
+            "language": "zh",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 63,
+            "routed_cost": 8.625e-05,
+            "gold_cost": 0.0014375,
+            "baseline_cost": 0.0014375
+          },
+          {
+            "id": "plan-05",
+            "category": "plan",
+            "language": "en",
+            "depth": 1,
+            "tools": 0,
+            "gold": "strong",
+            "predicted": "fast",
+            "input_tokens": 73,
+            "routed_cost": 8.775e-05,
+            "gold_cost": 0.0014625,
+            "baseline_cost": 0.0014625
+          }
+        ]
+      }
+    },
+    "selection": "Require calibration strong recall >= 0.95. Maximize correct fast routes, then strong recall, then prefer the lower threshold. Null if none qualify.",
+    "limitations": "Small, deliberately balanced bilingual examples. Measures agreement with manual labels only. No answer quality, actual billing or production traffic estimates. Retuning after holdout inspection requires a new independent split."
+  }
+}
