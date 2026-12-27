@@ -11,6 +11,7 @@ import type {
   Trace,
   Usage,
 } from '../types.ts'
+import { previewRoute } from './route.ts'
 
 // Simulator timing midpoints from scripts/export_demo.py, in milliseconds.
 const latency = { fast: 268, strong: 463, tool: 36, timeout: 560, backoff: 40 }
@@ -33,25 +34,6 @@ function bill(tier: Tier, input: number, output: number, cached: boolean): Usage
     output_tokens: output,
     cost_nano: tier === 'strong' ? baseline_nano : input * 150 + output * 600,
   }
-}
-
-// Same features as kernel/router.py. The first probe level has routing depth zero.
-function route(step: Step, depth: number): Tier {
-  if (step.tier) return step.tier
-  const chars = [...step.prompt]
-  const counts = new Map<string, number>()
-  for (const ch of chars) counts.set(ch, (counts.get(ch) ?? 0) + 1)
-  let entropy = 0
-  for (const n of counts.values()) {
-    const p = n / chars.length
-    entropy -= p * Math.log2(p)
-  }
-  const score =
-    0.2 * Math.min(3, Math.max(0, depth - 1)) +
-    (step.tool ? 0.15 : 0) +
-    0.4 * Math.min(1, chars.length / 2048) +
-    0.25 * Math.min(1, entropy / 6)
-  return Math.round(score * 1e6) >= 550000 ? 'strong' : 'fast'
 }
 
 function forkSpec(parent: RunSpec, request: ForkRequest): RunSpec {
@@ -84,30 +66,136 @@ function toolResult(step: Step, outputs: Map<string, string>): string {
   return [step.evidence, ...pages].filter(Boolean).join('\n')
 }
 
-// Reuse only recorded page *keys*. Rebuild every page from branch receipts so
-// neither the old observation nor an old downstream summary leaks across the cut.
-function contextFor(
-  spec: RunSpec,
-  original: string,
-  outputs: Map<string, string>,
-  focus?: string,
-): string {
-  const keys = new Set(Array.from(original.matchAll(/^\[([\w.-]+)\]/gm), (m) => m[1]))
-  if (focus) keys.add(focus)
-  const pages = spec.steps.filter((s) => keys.has(s.key) && outputs.has(s.key))
-  let remaining = spec.budget - tokens(spec.system)
-  const resident = new Map<string, string>()
-  for (const s of [...pages].sort(
-    (a, b) => Number(b.key === focus) - Number(a.key === focus) || b.importance - a.importance,
-  )) {
-    const page = `[${s.key}] ${outputs.get(s.key)}`
-    const size = tokens(page)
-    if (size <= remaining) {
-      resident.set(s.key, page)
-      remaining -= size
+type Frame = {
+  key: string
+  text: string
+  size: number
+  importance: number
+  loaded: number
+  touched: number
+  hits: number
+}
+
+// The exported drills recall by exact page key. We model whole pages only,
+// without free-text BM25, oversized excerpts or the archive's storage costs.
+function previewMemory(spec: RunSpec) {
+  const { budget, policy, system } = spec
+  const capacity = budget - tokens(system)
+  if (capacity < 0) throw new Error('系统提示超过上下文预算')
+  const archive = new Map<string, Frame>()
+  const resident = new Map<string, Frame>()
+  const changes: (EventPayload & { kind: string })[] = []
+  let clock = 0
+
+  function note(kind: string, page: Frame, fields: EventPayload = {}) {
+    changes.push({ kind, key: 'step.' + page.key, tokens: page.size, ...fields })
+  }
+  function rank(f: Frame) {
+    if (policy === 'fifo') return f.loaded
+    if (policy === 'lru') return f.touched
+    const utility = f.importance + 0.08 / (1 + clock - f.touched) + (0.18 * Math.min(f.hits, 4)) / 4
+    return utility / Math.max(1, (6 * f.size) / budget) ** 0.15
+  }
+
+  // Plan all victims first. Rejected or oversized writes leave L1 intact.
+  function admit(page: Frame, recalled = false) {
+    const pages = [...resident.values()]
+    let excess = pages.reduce((n, p) => n + p.size, page.size - capacity)
+    if (excess > 0) {
+      if (!recalled && policy === 'importance') pages.push(page)
+      pages.sort((a, b) => rank(a) - rank(b) || a.loaded - b.loaded)
+      const victims: Frame[] = []
+      for (const p of pages) {
+        if (page === p) return false
+        victims.push(p)
+        excess -= p.size
+        if (excess <= 0) break
+      }
+      if (excess > 0) return false
+      for (const p of victims) {
+        resident.delete(p.key)
+        note('evict', p, { policy })
+        note('swap_out', p, { source: 'l1', target: 'l2' })
+      }
+    }
+    resident.set(page.key, page)
+    return true
+  }
+
+  function put(step: Step, output: string) {
+    const text = `[${step.key}] ${output}`
+    const page = {
+      key: step.key,
+      text,
+      size: tokens(text),
+      importance: step.importance,
+      loaded: ++clock,
+      touched: clock,
+      hits: 0,
+    }
+    archive.set(step.key, page)
+    if (!admit(page)) note('swap_out', page, { source: 'input', target: 'l2' })
+  }
+
+  function recall(query: string, ancestors: Set<string>) {
+    if (!query) return []
+    const key = query.trim().toLowerCase()
+    const page = ancestors.has(key) && archive.get(key)
+    if (!page) {
+      changes.push({ kind: 'miss', key: '' })
+      return []
+    }
+    clock++
+    if (resident.has(key)) {
+      page.touched = clock
+      page.hits++
+      note('hit', page, { source: 'l1' })
+    } else {
+      note('fault', page, { source: 'l3', target: 'l1' })
+      page.loaded = page.touched = clock
+      page.hits = 0
+      if (admit(page, true)) note('swap_in', page, { source: 'l3', target: 'l1' })
+    }
+    return ['step.' + key]
+  }
+
+  function context(ancestors: Set<string>, focus?: string) {
+    // Only the preview's final review reserves room for the edited ancestor.
+    // This temporary inclusion does not affect residency or future recalls.
+    const edit = focus && ancestors.has(focus) ? archive.get(focus) : undefined
+    const extra = edit && edit.size <= capacity ? edit : undefined
+    const lines = [system]
+    let free = capacity - (extra?.size ?? 0)
+    for (const { key } of spec.steps) {
+      if (!ancestors.has(key)) continue
+      const page = resident.get(key)
+      if (key === extra?.key) lines.push(extra.text)
+      else if (page && page.size <= free) {
+        lines.push(page.text)
+        free -= page.size
+      }
+    }
+    return lines.join('\n')
+  }
+  // Inherited receipts omit their original reads. Save just the residency
+  // metadata at the cut for nested previews, never a second copy of the text.
+  function snapshot() {
+    return {
+      clock,
+      frames: [...resident.values()].map(({key, loaded, touched, hits}) => ({ key, loaded, touched, hits })),
     }
   }
-  return [spec.system, ...pages.map((s) => resident.get(s.key)).filter(Boolean)].join('\n')
+
+  function restore(saved: ReturnType<typeof snapshot>) {
+    clock = saved.clock
+    resident.clear()
+    for (const {key, loaded, touched, hits} of saved.frames) {
+      const page = archive.get(key)
+      if (page) resident.set(key, Object.assign(page, {loaded, touched, hits}))
+    }
+  }
+
+  return { put, recall, context, snapshot, restore, drain: () => changes.splice(0) }
 }
 
 const pool = {
@@ -359,8 +447,18 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
   }
   const events: JournalEvent[] = []
   const outputs = new Map<string, string>()
-  const finish = new Map<string, number>()
+  const memory = previewMemory(spec)
+  const steps = new Map(spec.steps.map((step) => [step.key, step]))
   const depths = new Map<string, number>()
+  function topology(step: Step) {
+    const ancestors = new Set(step.deps)
+    for (const key of ancestors) {
+      for (const dep of steps.get(key)!.deps) ancestors.add(dep)
+    }
+    const level = 1 + Math.max(-1, ...step.deps.map((key) => depths.get(key)!))
+    depths.set(step.key, level)
+    return { ancestors, depth: Math.max(0, level - 1) }
+  }
   let now = created_ms
   function emit(
     kind: string,
@@ -384,9 +482,24 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
     })
   }
 
-  emit('run.created', null, { ...branch, estimated: true })
-  for (const [key, source] of originals) {
-    if (!key || source.seq_id >= cut) continue
+  function transitions(key: string) {
+    for (const change of memory.drain()) emit('memory.' + change.kind, key, change)
+  }
+
+  // Replay only the prefix. Stored future contexts/outputs are compared for
+  // exact cache hits below, never used to select pages or compose answers.
+  const created: EventPayload = { ...branch, estimated: true }
+  emit('run.created', null, created)
+  const saved = parent.events[0]?.payload.preview_memory as ReturnType<typeof memory.snapshot> | undefined
+  for (const source of parent.events) {
+    if (source.seq_id >= cut) break
+    if (source.kind === 'run.started' && saved) memory.restore(saved)
+    const key = source.step
+    if (!key) continue
+    const step = steps.get(key)!
+    if (source.kind === 'step.started') memory.recall(step.recall, topology(step).ancestors)
+    if (source.kind !== 'step.completed' && source.kind !== 'step.inherited') continue
+    if (source.kind === 'step.inherited') topology(step)
     const { agent, label, model, tier, cached, output, tool_result } = source.payload
     emit('step.inherited', key, {
       agent,
@@ -400,41 +513,40 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
       source_seq: source.seq_id,
     })
     outputs.set(key, output!)
-    finish.set(key, now)
+    memory.put(step, output!)
   }
+  memory.drain()
+  created.preview_memory = memory.snapshot()
   emit('run.started', null, { inherited: outputs.size })
 
-  // The three exported workflows list the DAG in topological order.
-  for (const [index, step] of spec.steps.entries()) {
+  function startStep(step: Step, start: number) {
     const { key, deps, agent, label, priority, tool } = step
-    const depth = 1 + Math.max(-1, ...deps.map((d) => depths.get(d)!))
-    depths.set(key, depth)
-    if (outputs.has(key)) continue
-    const start = Math.max(created_ms, ...deps.map((d) => finish.get(d)!))
+    const { ancestors, depth } = topology(step)
     now = start
     const before = originals.get(key)?.payload
-    const priorContext = starts.get(key)?.payload.context ?? ''
-    // Carry the edited page into the final review even when it was previously
-    // evicted. Its instructions remain distinct from the quoted evidence.
-    const reportEdit = agent === 'commander' ? edit : undefined
-    const context = contextFor(spec, priorContext, outputs, reportEdit?.step)
+    const reportEdit =
+      agent === 'commander' && edit && (edit.step === key || ancestors.has(edit.step)) ? edit : undefined
+    const recalled = memory.recall(step.recall, ancestors)
+    const context = memory.context(ancestors, reportEdit?.step)
     const tool_result = toolResult(step, outputs)
     const fault = key === request.step ? request.fault : undefined
-    const tier = route(step, depth)
+    const route = previewRoute(step.prompt, depth, Number(tool !== null), step.tier)
+    const { tier } = route
     const output = answer(step, tier, context, tool_result, guide, reportEdit)
     const modelFault = fault === 'timeout' || fault === 'rate_limit' || fault === 'malformed_json'
     const cached =
       !modelFault &&
       before?.tier === tier &&
-      step.prompt === parent.spec.steps[index].prompt &&
+      (key !== request.step || !prompt) &&
       before.tool_result === tool_result &&
-      context === priorContext &&
+      context === starts.get(key)?.payload.context &&
       output === before.output
     const input = tokens(context) + tokens(`[${agent}] ${step.prompt}\n\n工具证据\n${tool_result}`)
     const usage = bill(tier, input, tokens(output), cached)
     const model = `sim-${tier}`
 
-    emit('step.started', key, { agent, label, deps, priority, context })
+    emit('step.started', key, { agent, label, deps, priority, context, recalled })
+    transitions(key)
     if (tool) {
       const attempt = fault === 'tool_crash' ? 2 : 1
       if (attempt === 2) {
@@ -461,12 +573,12 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
 
     if (modelFault) {
       const delay = fault === 'timeout' ? latency.timeout : latency[tier]
-      emit('llm.started', key, { attempt: 1, tier })
+      emit('llm.started', key, { ...route, attempt: 1 })
       now += delay
       emit(
         'llm.failed',
         key,
-        { attempt: 1, tier, reason: fault },
+        { ...route, attempt: 1, reason: fault },
         delay,
         fault === 'malformed_json' ? usage : zero,
       )
@@ -479,14 +591,14 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
       now += latency.backoff
     }
     const attempt = modelFault ? 2 : 1
-    emit('llm.started', key, { tier, attempt })
+    emit('llm.started', key, { ...route, attempt })
     if (cached) emit('cache.hit', key, { similarity: 1 })
     const delay = cached ? 1 : latency[tier]
     now += delay
     emit(
       'llm.completed',
       key,
-      { attempt, tier, model, cached, output, similarity: cached ? 1 : null },
+      { ...route, attempt, model, cached, output, similarity: cached ? 1 : null },
       delay,
       usage,
     )
@@ -499,11 +611,31 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
       emit('commit.started', key, { attempt: 2 })
       now++
     }
-    emit('step.completed', key, { agent, label, tier, model, cached, output, tool_result }, now - start)
-    outputs.set(key, output)
-    finish.set(key, now)
+    return { step, start, end: now, payload: { agent, label, tier, model, cached, output, tool_result } }
   }
-  now = Math.max(...finish.values())
+
+  // A computed receipt is still in flight until its commit time. In particular,
+  // it cannot evict a page while a parallel probe is preparing its input.
+  const pending = new Set(spec.steps.filter((s) => !outputs.has(s.key)))
+  const running: ReturnType<typeof startStep>[] = []
+  while (pending.size || running.length) {
+    const start = now
+    const ready = [...pending].filter((s) => s.deps.every((key) => outputs.has(key)))
+    for (const step of ready.sort((a, b) => b.priority - a.priority)) {
+      running.push(startStep(step, start))
+      pending.delete(step)
+    }
+    if (!running.length) throw new Error('步骤依赖无法满足')
+    running.sort((a, b) => a.end - b.end)
+    now = running[0].end
+    while (running[0]?.end === now) {
+      const { step, start, payload } = running.shift()!
+      outputs.set(step.key, payload.output)
+      memory.put(step, payload.output)
+      transitions(step.key)
+      emit('step.completed', step.key, payload, now - start)
+    }
+  }
   emit('run.completed', null, { steps: outputs.size })
   return {
     ...branch,

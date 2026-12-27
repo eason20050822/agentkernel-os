@@ -1,12 +1,24 @@
-import type { Benchmark, Fault, Rates, RunnerStats } from '../types.ts'
+import type { Benchmark, Fault, Rates, RunnerStats, Tier } from '../types.ts'
 
 /**
  * Pages-only estimates. No network, wall clock, recorded outcomes or mutable RNG.
- * The v1 workload omits SQLite, text generation, BM25 and the router's circuit
- * breaker. All three arms share the same random tape within this simulation.
- * The browser hash differs from Python's BLAKE2 draws.
+ * The v2 drill models in-flight reservations, whole-page retention and the
+ * preferred tiers for these prompts. It omits SQLite, text generation, BM25,
+ * cache expiry/eviction and circuit breakers. All arms share a logical random
+ * tape within this simulation. Its hash differs from Python's BLAKE2 draws.
  */
 type Key = RunnerStats['key']
+export type ChaosEstimate = RunnerStats & {
+  input_tokens: number
+  output_tokens: number
+  cache_waits: number
+  cache_coalesced_hits: number
+  fast_calls: number
+  strong_calls: number
+  page_hits: number
+  page_requests: number
+}
+
 type Profile = {
   name: string
   stage: number
@@ -21,7 +33,10 @@ type Profile = {
 
 // Each stage is a barrier in workflows.scenario. Siblings share ancestors, never
 // each other's answers. Message and reply sizes approximate the mean token counts
-// of the three simulator prompts (including tool evidence, excluding context).
+// of the three simulator prompts (aggregate evidence is added at runtime).
+// A fast size marks the preferred tier under the v2 router's 0.50 threshold.
+// Triage crosses it at routing depth 1 with one tool. The deep "列出" watch
+// prompt is extraction-only, so its score is capped at 0.45 in all three drills.
 const workflow: Profile[] = [
   { name: 'plan', stage: 0, message: 25, strong: 49, fast: 36, importance: 0.2 },
   {
@@ -64,7 +79,7 @@ const workflow: Profile[] = [
     fast: 34,
     importance: 0.95,
   },
-  { name: 'triage', stage: 2, tool: true, message: 25, strong: 102, fast: 80, importance: 0.9 },
+  { name: 'triage', stage: 2, tool: true, message: 25, strong: 102, importance: 0.9 },
   { name: 'impact', stage: 3, message: 22, strong: 77, importance: 0.45, recall: 'metrics' },
   { name: 'countercheck', stage: 3, message: 23, strong: 83, importance: 0.6, recall: 'logs' },
   {
@@ -85,8 +100,8 @@ const workflow: Profile[] = [
     importance: 1,
     recall: 'change',
   },
-  { name: 'watch', stage: 6, message: 23, strong: 70, importance: 0.45, recall: 'metrics' },
-  { name: 'report', stage: 7, tool: true, message: 178, strong: 112, importance: 1, recall: 'capacity' },
+  { name: 'watch', stage: 6, message: 23, strong: 70, fast: 48, importance: 0.45, recall: 'metrics' },
+  { name: 'report', stage: 7, tool: true, message: 27, strong: 112, importance: 1, recall: 'capacity' },
 ]
 const systemTokens = 32
 const modelFaults: Fault[] = ['rate_limit', 'timeout', 'malformed_json']
@@ -108,7 +123,7 @@ function draw(seed: number, step: number, attempt: number, kind: keyof typeof ch
   return ((x ^ (x >>> 16)) >>> 0) / 2 ** 32
 }
 
-type Usage = { input: number; output: number }
+type Usage = { input: number; output: number; tier: Tier }
 type TaskStep = {
   index: number
   spec: Profile
@@ -119,13 +134,14 @@ type TaskStep = {
   hasAnswer: boolean
   done: boolean
   request?: Usage
-  cacheKey?: string
+  scope?: string
   pageTokens: number
   touched: number
   hits: number
 }
 type Job = {
   id: number
+  variant: number
   stage: number
   steps: TaskStep[]
   recoveries: number
@@ -134,7 +150,12 @@ type Job = {
   resident: Set<TaskStep>
 }
 type Work = { job: Job; step: TaskStep }
-type Event = { job: Job; at: number; finish: () => void }
+type Event = { job: Job; at: number; finish: () => void; cancel?: () => void }
+type Flight = { at: number; waiters: Event[]; result?: Usage }
+
+function headerTokens(step: TaskStep) {
+  return 2 + Math.ceil(step.spec.name.length / 4)
+}
 
 // Whole-page approximation of importance eviction. A requested page takes
 // precedence, while an ordinary write can bypass L1 when space is tight.
@@ -144,8 +165,14 @@ function admit(job: Job, page: TaskStep, budget: number, recall = false) {
     page.hits++
     return
   }
-  const rank = (p: TaskStep) =>
-    0.7 * p.spec.importance + 0.2 / (1 + job.clock - p.touched) + 0.025 * Math.min(4, p.hits)
+  // A swap-in creates a fresh frame. Match VMM.retention, with the system
+  // pin outside the ranking and stable admission order breaking equal scores.
+  page.hits = 0
+  const rank = (p: TaskStep) => {
+    const value =
+      p.spec.importance + 0.08 / (1 + job.clock - p.touched) + (0.18 * Math.min(4, p.hits)) / 4
+    return value / Math.max(1, (6 * p.pageTokens) / budget) ** 0.15
+  }
   const pages = [...job.resident].sort((a, b) => rank(a) - rank(b))
   let size = systemTokens + page.pageTokens + pages.reduce((sum, p) => sum + p.pageTokens, 0)
   const victims: TaskStep[] = []
@@ -168,7 +195,7 @@ function percentile(sorted: number[], fraction: number) {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? null
 }
 
-function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
+function run(reference: Benchmark, rates: Rates, seed: number, key: Key): ChaosEstimate {
   const config = {
     min_ms: 20,
     max_ms: 50,
@@ -184,6 +211,7 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
   const attempts = key === 'naive' ? 1 : config.attempts
   const recoveryLimit = key === 'naive' ? 0 : config.recoveries
   const cache = new Map<string, Usage>()
+  const flights = new Map<string, Flight>()
   const faults: Partial<Rates> = {}
   const latency: number[] = [],
     success: number[] = []
@@ -194,12 +222,15 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
     saved = 0,
     replay = 0
   let llm = 0,
+    fastCalls = 0,
     tools = 0,
     duplicateLLM = 0,
     duplicateTools = 0,
     recoveries = 0
   let lookups = 0,
     hits = 0,
+    waits = 0,
+    coalesced = 0,
     pageRequests = 0,
     pageHits = 0
   let now = 0,
@@ -207,8 +238,19 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
   let ready: Work[] = [],
     pending: Event[] = []
 
-  function after(job: Job, delay: number, finish: () => void) {
-    pending.push({ job, at: now + delay, finish })
+  function after(job: Job, delay: number, finish: () => void): Event {
+    const event = { job, at: now + delay, finish }
+    pending.push(event)
+    return event
+  }
+
+  function release(flightKey: string, result?: Usage) {
+    const flight = flights.get(flightKey)!
+    flights.delete(flightKey)
+    flight.result = result
+    // Cancelled waiters have already left the scheduler. Waking a flight
+    // changes only deadlines and can never re-enqueue a stopped sibling.
+    for (const waiter of flight.waiters) waiter.at = now
   }
 
   function enqueue(job: Job) {
@@ -220,7 +262,11 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
   function stop(job: Job, lost = false) {
     // In-flight calls count as attempts. Cancelled answers never arrive or bill.
     ready = ready.filter((w) => w.job !== job)
-    pending = pending.filter((e) => e.job !== job)
+    pending = pending.filter((event) => {
+      if (event.job !== job) return true
+      event.cancel?.()
+      return false
+    })
     if (!lost || job.recoveries >= recoveryLimit) {
       latency.push(now)
       return
@@ -257,50 +303,95 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
     after(job, Math.min(1000, config.backoff_ms * 2 ** (attempt - 1)), again)
   }
 
-  function model(job: Job, step: TaskStep, attempt: number) {
+  function account(usage: Usage, cached: boolean) {
+    // Nano-USD/token from kernel.router.DEFAULT_PRICES. A hit keeps the
+    // original receipt's strong-price denominator and saves the entire call.
+    const strong = 2500 * usage.input + 10000 * usage.output
+    baseline += strong
+    if (cached) saved += usage.input + usage.output
+    else {
+      input += usage.input
+      output += usage.output
+      cost += usage.tier === 'fast' ? 150 * usage.input + 600 * usage.output : strong
+    }
+  }
+
+  function receive(step: TaskStep, usage: Usage) {
+    if (step.hasAnswer) duplicateLLM++
+    step.hasAnswer = true
+    step.pageTokens = usage.output + headerTokens(step)
+  }
+
+  function reuse(job: Job, step: TaskStep, usage: Usage, shared: boolean) {
+    step.llmAttempts++
+    lookups++
+    hits++
+    if (shared) coalesced++
+    account(usage, true)
+    receive(step, usage)
+    after(job, 0, () => commit(job, step))
+  }
+
+  function model(job: Job, step: TaskStep, attempt: number, waited = false) {
     if (kernel && step.hasAnswer) return commit(job, step)
     if (attempt > attempts) return stop(job)
+    const usage = step.request!
+    const fast = usage.tier === 'fast'
+    // Only byte-identical prompts may join a flight. The three fixed
+    // phrasings differ by an outer 请 or trailing 。. On completed values
+    // punctuation normalizes away and a courtesy variant can match softly.
+    const flightKey = step.scope + '/' + job.variant
+    const plainKey = step.scope + '/0'
+    const politeKey = step.scope + '/1'
+    const cacheKey = job.variant === 1 ? politeKey : plainKey
+    if (kernel) {
+      const owner = flights.get(flightKey)
+      if (owner) {
+        if (!waited) waits++
+        // A waiter occupies a slot through the owner's deadline. FIFO ties
+        // resolve the owner first. Cancellation can advance this deadline.
+        // Re-election spends neither a retry nor a fault draw.
+        const waiter = after(job, owner.at - now, () => {
+          if (owner.result) reuse(job, step, owner.result, true)
+          else model(job, step, attempt, true)
+        })
+        owner.waiters.push(waiter)
+        return
+      }
+      const cached = cache.get(cacheKey) ?? cache.get(job.variant === 1 ? plainKey : politeKey)
+      if (cached) return reuse(job, step, cached, false)
+      lookups++
+    }
     const n = ++step.llmAttempts
-    const fast = kernel && step.spec.fast !== undefined
-    const cacheKey = step.cacheKey!
-    const cached = kernel ? cache.get(cacheKey) : undefined
-    if (kernel) lookups++
-    if (cached) hits++
-    else llm++
-    const fault = cached
-      ? undefined
-      : modelFaults.find((kind) => draw(seed + job.id, step.index, n, kind) < rates[kind])
+    llm++
+    if (fast) fastCalls++
+    const fault = modelFaults.find((kind) => draw(seed + job.id, step.index, n, kind) < rates[kind])
     const width = Math.floor((config.max_ms - config.min_ms) / 2)
     const low = fast ? config.min_ms : config.max_ms - width
     const delay =
       fault === 'timeout'
         ? config.max_ms
         : low + Math.floor(draw(seed + job.id, step.index, n, 'latency') * (width + 1))
-    after(job, cached ? 0 : delay, () => {
-      const usage = cached ?? step.request!
-      const tokens = usage.input + usage.output
-      // Only malformed JSON errors have generated a billable reply. Prices
-      // are nano-USD/token, as in kernel.router.DEFAULT_PRICES.
-      if (!fault || fault === 'malformed_json') {
-        const strong = 2500 * usage.input + 10000 * usage.output
-        baseline += strong
-        if (cached) saved += tokens
-        else {
-          input += usage.input
-          output += usage.output
-          cost += fast ? 150 * usage.input + 600 * usage.output : strong
-        }
+    const event = after(job, delay, () => {
+      if (!fault || fault === 'malformed_json') account(usage, false)
+      if (fault) {
+        if (kernel) release(flightKey)
+        return retry(job, fault, attempt, () => model(job, step, attempt + 1))
       }
-      if (fault) return retry(job, fault, attempt, () => model(job, step, attempt + 1))
-      if (step.hasAnswer) duplicateLLM++
-      step.hasAnswer = true
-      step.pageTokens = usage.output + 2 + Math.ceil(step.spec.name.length / 4)
-      if (kernel && !cached) {
+      receive(step, usage)
+      if (kernel) {
+        // Publish at the durable model receipt, before a possible worker
+        // loss at the separate step checkpoint. Only the producer paid.
         cache.set(cacheKey, usage)
-        job.paidReceipts += tokens
+        job.paidReceipts += usage.input + usage.output
+        release(flightKey, usage)
       }
       commit(job, step)
     })
+    if (kernel) {
+      flights.set(flightKey, { at: event.at, waiters: [] })
+      event.cancel = () => release(flightKey)
+    }
   }
 
   function tool(job: Job, step: TaskStep, attempt: number) {
@@ -321,29 +412,43 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
   function start({ job, step }: Work) {
     const spec = step.spec
     if (!kernel || !step.request) {
+      let excerpt: TaskStep | undefined
       if (kernel && spec.recall) {
         const page = job.steps.find((s) => s.spec.name === spec.recall)!
         pageRequests++
         if (job.resident.has(page)) pageHits++
         admit(job, page, budget, true)
+        if (!job.resident.has(page)) excerpt = page
       }
       const ancestors = job.steps.filter((s) => s.spec.stage < job.stage)
-      const context = kernel ? ancestors.filter((s) => job.resident.has(s)) : ancestors
-      const variant = Math.floor((3 * job.id) / tasks)
-      const probes = spec.name === 'triage' ? ancestors.filter((s) => s.spec.stage === 1) : []
-      const evidence = probes.reduce((sum, s) => sum + s.pageTokens, 0)
-      const contextSize = context.reduce((sum, s) => sum + s.pageTokens, systemTokens)
-      const extra = variant === 0 ? 0 : 1
+      const context = ancestors.filter((s) => !kernel || job.resident.has(s))
+      // If the requested page cannot fit beside the system pin, approximate
+      // the temporary excerpt by filling the remaining window for this call.
+      const contextSize = excerpt ? budget : context.reduce((sum, s) => sum + s.pageTokens, systemTokens)
+      const aggregate = ancestors.filter(
+        (s) =>
+          (spec.name === 'triage' && s.spec.stage === 1) ||
+          (spec.name === 'report' && (s.spec.name === 'mitigation' || s.spec.name === 'watch')),
+      )
+      // Tools.aggregate clips each reply to 90 characters. Use tokens as a
+      // proxy for the predominantly Chinese text and keep its source label.
+      const evidence = aggregate.reduce(
+        (sum, s) => sum + Math.min(s.pageTokens, 90 + headerTokens(s)),
+        0,
+      )
+      const fastOutput = kernel ? spec.fast : undefined
       step.request = {
-        input: contextSize + spec.message + evidence + extra,
-        output: (kernel ? (spec.fast ?? spec.strong) : spec.strong) + (variant === 1 ? 1 : 0),
+        tier: fastOutput === undefined ? 'strong' : 'fast',
+        input: contextSize + spec.message + evidence + Number(job.variant !== 0),
+        output: (fastOutput ?? spec.strong) + Number(job.variant === 1),
       }
-      // Three incident families × two sites. Ignore punctuation and allow a
-      // polite prefix except on negation-sensitive prompts. Context is represented
-      // by resident page identities and sizes.
-      const distinct = variant === 1 && ['impact', 'verify', 'report'].includes(spec.name)
-      const pages = context.map((p) => p.index + '-' + p.pageTokens).join(',')
-      step.cacheKey = [job.id % 6, step.index, distinct, pages, evidence].join('/')
+      if (kernel) {
+        // Three incident families × two sites. Source identities and sizes
+        // stand in for the actual page and tool strings in the version key.
+        const describe = (pages: TaskStep[]) => pages.map((p) => p.index + '-' + p.pageTokens).join(',')
+        const pages = excerpt ? 'excerpt-' + describe([excerpt]) : describe(context)
+        step.scope = [job.id % 6, step.index, step.request.tier, pages, describe(aggregate)].join('/')
+      }
     }
     tool(job, step, kernel ? step.toolAttempts + 1 : 1)
   }
@@ -362,7 +467,16 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
       touched: 0,
       hits: 0,
     }))
-    enqueue({ id, stage: 0, steps, recoveries: 0, paidReceipts: 0, clock: 0, resident: new Set() })
+    enqueue({
+      id,
+      variant: Math.floor((3 * id) / tasks),
+      stage: 0,
+      steps,
+      recoveries: 0,
+      paidReceipts: 0,
+      clock: 0,
+      resident: new Set(),
+    })
   }
 
   // Every occupied scheduler slot has one outstanding event, including backoff.
@@ -414,6 +528,8 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
     cost_saving: ratio(baseline - cost, baseline),
     cache_hit_rate: ratio(hits, lookups),
     cache_hits: hits,
+    cache_waits: waits,
+    cache_coalesced_hits: coalesced,
     cache_lookups: lookups,
     cache_saved_tokens: saved,
     recoveries,
@@ -423,6 +539,8 @@ function run(reference: Benchmark, rates: Rates, seed: number, key: Key) {
     page_requests: pageRequests,
     page_hit_rate: ratio(pageHits, pageRequests),
     llm_calls: llm,
+    fast_calls: fastCalls,
+    strong_calls: llm - fastCalls,
     tool_calls: tools,
     duplicate_llm: duplicateLLM,
     duplicate_tools: duplicateTools,
@@ -434,7 +552,7 @@ export function simulateChaos(
   reference: Benchmark,
   rates: Rates,
   seed = reference.config.seed,
-): RunnerStats[] {
+): ChaosEstimate[] {
   const keys: Key[] = ['naive', 'retry', 'kernel']
   return keys.map((key) => run(reference, rates, seed, key))
 }
