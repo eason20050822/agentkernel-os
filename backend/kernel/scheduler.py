@@ -217,6 +217,10 @@ class Scheduler:
         except BaseException as error:
             if isinstance(error, asyncio.CancelledError):
                 self._cancelled += 1
+                # On CPython 3.10 Task.result() wraps a provider cancellation
+                # in a message-less CancelledError. Keep its original reason.
+                if not error.args and isinstance(error.__context__, asyncio.CancelledError):
+                    error = error.__context__
             else:
                 self._failed += 1
             if not run.done.done():

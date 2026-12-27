@@ -7,8 +7,15 @@ test.skip(
 
 test('本机新建任务，通过 SSE 恢复，再从检查点创建真实分支', async ({ page }) => {
   const requests: string[] = []
+  const firstReads = new Map<string, Promise<{ status: string }>>()
   page.on('request', (req) => {
     if (req.resourceType() === 'eventsource') requests.push(req.url())
+  })
+  page.on('response', (res) => {
+    const id = new URL(res.url()).pathname.match(/^\/api\/runs\/([^/]+)$/)?.[1]
+    if (id && res.request().method() === 'GET' && !firstReads.has(id)) {
+      firstReads.set(id, res.json())
+    }
   })
   await page.goto(liveBase + '#/overview')
   await page.getByRole('button', { name: '新建运行' }).click()
@@ -19,10 +26,10 @@ test('本机新建任务，通过 SSE 恢复，再从检查点创建真实分支
   await dialog.getByRole('button', { name: '启动运行' }).click()
   await expect(page.locator('.current-run')).toContainText('推理服务')
   await expect(page.locator('.trace-identity')).toContainText('已完成')
-  expect(requests.some((url) => url.includes('/events?after='))).toBeTruthy()
   await expect(page.locator('.trace-values')).toContainText('恢复次数1')
   const id = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('run')
   expect(id).toBeTruthy()
+  expect(requests.some((url) => url.includes('/' + id + '/events?after='))).toBeTruthy()
   await page.getByRole('link', { name: '时间旅行' }).click()
   await page.getByLabel('分叉指令').fill('暂缓回退，观察显存水位')
   await page.getByRole('button', { name: 'Fast', exact: true }).click()
@@ -30,7 +37,6 @@ test('本机新建任务，通过 SSE 恢复，再从检查点创建真实分支
   await page.getByRole('button', { name: '创建分支 B' }).click()
   await expect(page.locator('.compare')).toContainText('本机执行')
   await expect(page.locator('.branch-B .diff-text').first()).toContainText('暂不变更')
-  expect(requests.length).toBeGreaterThan(1)
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: '导出分支对比' }).click(),
@@ -42,6 +48,13 @@ test('本机新建任务，通过 SSE 恢复，再从检查点创建真实分支
   expect(original.spec.policy).toBe('lru')
   expect(original.spec.budget).toBe(128)
   expect(branch.parent_id).toBe(id)
+  // A single-step fork can finish before the first GET. The client deliberately
+  // skips opening an SSE connection when it already has the terminal snapshot.
+  const initial = await firstReads.get(branch.run_id)
+  expect(initial).toBeDefined()
+  if (initial?.status !== 'completed') {
+    expect(requests.some((url) => url.includes('/' + branch.run_id + '/events?after='))).toBeTruthy()
+  }
   expect(branch.state.recoveries).toBe(1)
   expect(branch.status).toBe('completed')
   expect(branch.events.filter((e: { kind: string }) => e.kind === 'step.inherited')).toHaveLength(11)
