@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -182,8 +182,10 @@ function RowDetails({ a, b, step }: { a: Trace; b: Trace; step: Step }) {
 
 function Comparison({ a, b, source, edit }: { a: Trace; b: Trace; source: Source; edit: () => void }) {
   const [suffix, setSuffix] = useState(true)
+  const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     window.scrollTo({ top: 0 })
+    heading.current?.focus({ preventScroll: true })
   }, [])
   const fallback = (t: Trace) => finalOutput(t) || '未生成最终输出 · ' + statusText[t.status]
   const diff = useMemo(() => diffText(fallback(a), fallback(b)), [a, b])
@@ -191,7 +193,7 @@ function Comparison({ a, b, source, edit }: { a: Trace; b: Trace; source: Source
     <div className="stack">
       <section className="panel compare">
         <header className="panel-head">
-          <h2 className="panel-title">
+          <h2 className="panel-title" ref={heading} tabIndex={-1}>
             <GitMerge />
             分支对比
             <span className={'tag ' + (source === 'projection' ? 'amber' : 'mint')}>
@@ -268,6 +270,21 @@ function Comparison({ a, b, source, edit }: { a: Trace; b: Trace; source: Source
   )
 }
 
+function OriginalValue({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="original-field">
+      <small>{title}</small>
+      {text.length > 360 || text.split('\n').length > 10 ? (
+        <p className="long-original" role="region" tabIndex={0} aria-label={title}>
+          {text}
+        </p>
+      ) : (
+        <p>{text}</p>
+      )}
+    </div>
+  )
+}
+
 function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode }) {
   const preset = mode === 'replay' ? recording.branches[trace.run_id] : undefined
   const sample = preset?.request.step === step.key ? preset.request : undefined
@@ -286,6 +303,14 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
   const [tool, setTool] = useState(originalTool)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<Trace>()
+  const submit = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
+  useEffect(() => {
+    if (!result && restoreFocus.current) {
+      submit.current?.focus()
+      restoreFocus.current = false
+    }
+  }, [result])
   const [liveId, setLiveId] = useState('')
   const [error, setError] = useState('')
   const live = useTrace('live', liveId)
@@ -343,6 +368,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
         b={result}
         source={source}
         edit={() => {
+          restoreFocus.current = true
           setLiveId('')
           setResult(undefined)
         }}
@@ -365,10 +391,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
         <div className="branch-A">
           <BranchHead letter="A" title="原始执行" />
           <div className="fork-input">
-            <div className="original-field">
-              <small>原始指令</small>
-              <p>{step.prompt}</p>
-            </div>
+            <OriginalValue title="原始指令" text={step.prompt} />
             <div className="original-field">
               <small>模型档位</small>
               <p>
@@ -378,15 +401,9 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
               </p>
             </div>
             {step.tool && (
-              <div className="original-field">
-                <small>工具返回 · {step.tool}</small>
-                <p>{originalTool || '无'}</p>
-              </div>
+              <OriginalValue title={'工具返回 · ' + step.tool} text={originalTool || '无'} />
             )}
-            <div className="original-field">
-              <small>步骤输出</small>
-              <p>{outputOf(trace, step.key) ?? '步骤未完成'}</p>
-            </div>
+            <OriginalValue title="步骤输出" text={outputOf(trace, step.key) ?? '步骤未完成'} />
           </div>
         </div>
         <div className="branch-B">
@@ -394,7 +411,12 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
             letter="B"
             title="分叉参数"
             extra={
-              <button title="恢复原始参数" className="text-link ml-auto" onClick={() => reset()}>
+              <button
+                title="恢复原始参数"
+                className="text-link ml-auto"
+                disabled={running}
+                onClick={() => reset()}
+              >
                 <RotateCcw size={13} />
                 还原
               </button>
@@ -411,6 +433,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
               <span>修改指令</span>
               <textarea
                 aria-label="分叉指令"
+                disabled={running}
                 className="control"
                 rows={3}
                 maxLength={4096}
@@ -426,6 +449,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
                   <button
                     key={choice}
                     type="button"
+                    disabled={running}
                     aria-pressed={tier === choice}
                     onClick={() => setTier(choice)}
                   >
@@ -439,6 +463,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
               <select
                 className="control"
                 value={fault}
+                disabled={running}
                 onChange={(e) => setFault(e.target.value as Fault | '')}
               >
                 <option value="">不注入</option>
@@ -456,6 +481,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
                 <input
                   type="checkbox"
                   checked={override}
+                  disabled={running}
                   onChange={(e) => setOverride(e.target.checked)}
                 />
                 覆盖工具返回
@@ -466,6 +492,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
                 className="control"
                 rows={3}
                 aria-label="新工具返回"
+                disabled={running}
                 maxLength={4096}
                 value={tool}
                 onChange={(e) => setTool(e.target.value)}
@@ -476,12 +503,17 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
                 {error}
               </div>
             )}
-            <button className="btn primary" type="submit" disabled={!prompt.trim() || running}>
+            <button
+              ref={submit}
+              className="btn primary"
+              type="submit"
+              disabled={!prompt.trim() || running}
+            >
               {running ? (
                 <>
                   <LoaderCircle className="spin" />
-                  正在执行{' '}
-                  {live.trace?.status === 'running'
+                  {live.reconnecting ? '正在重新连接' : '正在执行'}{' '}
+                  {!live.reconnecting && live.trace?.status === 'running'
                     ? '· ' +
                       Object.values(live.trace.state.steps).filter((s) => s.completed).length +
                       ' 步已完成'
@@ -499,7 +531,12 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
                 {sourceLabels[source]}
               </span>
               {sample && !exact && (
-                <button className="text-link" type="button" onClick={() => reset(sample)}>
+                <button
+                  className="text-link"
+                  type="button"
+                  disabled={running}
+                  onClick={() => reset(sample)}
+                >
                   载入录制参数
                 </button>
               )}

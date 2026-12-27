@@ -1,0 +1,37 @@
+import { test, expect, fits } from './fixture'
+
+test('键盘关闭使用指南会回到原按钮，DAG 首次方向键可进入选中节点', async ({ page }) => {
+  await page.goto('./#/trace')
+  const help = page.getByRole('button', { name: '使用指南' })
+  await help.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(help).toBeFocused()
+  await page
+    .getByRole('button', { name: /依赖图|DAG/ })
+    .first()
+    .click()
+  const graph = page.locator('.dg-view')
+  await graph.focus()
+  await graph.press('ArrowDown')
+  await expect(graph.locator('.dg-node:focus')).toHaveCount(1)
+  await fits(page)
+})
+
+test('375px 分支对比和返回编辑可由键盘衔接，运行账本支持横向滚动', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('./#/fork')
+  const fork = page.getByRole('button', { name: '创建分支 B' })
+  await fork.press('Enter')
+  await expect(page.getByRole('heading', { name: /分支对比/ })).toBeFocused()
+  await page.getByRole('button', { name: '修改参数' }).press('Enter')
+  await expect(fork).toBeFocused()
+  await fits(page)
+  await page.goto('./#/chaos')
+  const region = page.getByRole('region', { name: /^运行账本/ })
+  await region.focus()
+  await region.press('ArrowRight')
+  await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0)
+  await fits(page)
+})

@@ -102,8 +102,8 @@
   left: 4px;
   top: -2px;
 }
-.trend-legend button[aria-pressed='false'] {
-  opacity: 0.45;
+.trend-legend button[aria-pressed='false'] > :is(i, b) {
+  color: var(--muted);
 }
 .trend-legend button[aria-pressed='false'] span {
   text-decoration: line-through;
@@ -433,6 +433,9 @@
 .event-row:hover {
   background: #192636;
   color: white;
+}
+.event-row:hover time {
+  color: var(--muted);
 }
 .event-row:focus-visible {
   outline-offset: -3px;

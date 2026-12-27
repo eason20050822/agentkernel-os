@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export function Modal({
@@ -12,10 +12,15 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const label = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!
+    const opener = document.activeElement
     dialog.showModal()
-    return () => dialog.close()
+    return () => {
+      // Close before React detaches the dialog so focus returns to its opener.
+      dialog.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog

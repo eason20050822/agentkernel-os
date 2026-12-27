@@ -226,7 +226,12 @@ function BenchTable({ runners }: { runners: RunnerStats[] }) {
         <h2 className="panel-title">运行账本</h2>
         <span className="small muted">P50 / P95 包含排队与失败任务</span>
       </div>
-      <div className="bench-table-wrap">
+      <div
+        className="bench-table-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="运行账本，左右滚动查看全部指标"
+      >
         <table>
           <thead>
             <tr>
@@ -294,7 +299,7 @@ function MemoryComparison({ data }: { data: Benchmark }) {
           />
         </div>
         <div className="bench-memory-values">
-          <div className="bench-table-wrap">
+          <div className="bench-table-wrap" tabIndex={0} role="region" aria-label="置换策略明细">
             <table>
               <thead>
                 <tr>

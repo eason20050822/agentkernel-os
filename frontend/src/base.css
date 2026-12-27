@@ -277,6 +277,7 @@ strong {
   font-weight: 680;
 }
 .btn.primary:hover:not(:disabled) {
+  color: #06201a;
   background: #69efcf;
   border-color: #69efcf;
   box-shadow: 0 0 20px #39e1bd15;

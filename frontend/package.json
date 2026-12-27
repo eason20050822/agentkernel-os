@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "test": "node --test sim-tests/*.test.mjs",
     "capture": "node scripts/capture.mjs",
+    "test:a11y": "node scripts/audit-accessibility.mjs",
     "standalone": "node scripts/standalone.mjs",
     "test:standalone": "node scripts/check-standalone.mjs",
     "test:e2e": "playwright test"
@@ -35,6 +36,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.4.0",
     "autoprefixer": "^10.4.20",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",

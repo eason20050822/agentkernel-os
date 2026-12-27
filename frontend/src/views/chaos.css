@@ -135,6 +135,9 @@
   overflow: auto;
   min-width: 0;
 }
+.bench-table-wrap:focus-visible {
+  outline-offset: -2px;
+}
 .bench-table-wrap table {
   border-collapse: collapse;
   width: 100%;

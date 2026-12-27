@@ -169,6 +169,9 @@
   background: var(--panel);
   border-color: var(--border);
 }
+.dg-node.dg-other .dg-caption {
+  color: var(--muted);
+}
 .dg-node.dg-current {
   background: color-mix(in srgb, var(--mint) 9%, var(--panel-hi));
   border-color: var(--mint);

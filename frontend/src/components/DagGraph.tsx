@@ -352,7 +352,10 @@ export function DagGraph({ trace, selected, onSelect }: Props) {
       case 'ArrowRight':
       case 'ArrowDown':
       case 'ArrowUp': {
-        if (!v) return
+        if (!v) {
+          buttons[current ? nodes.indexOf(current) : 0]?.focus()
+          break
+        }
         const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
         const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
         const distance = (u: Vertex) => {

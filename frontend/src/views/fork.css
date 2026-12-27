@@ -185,6 +185,10 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.original-field .long-original {
+  max-height: 15em;
+  overflow: auto;
+}
 .fork-input .segmented button {
   flex: 1;
   padding-block: 7px;
@@ -402,8 +406,6 @@
     gap: 4px;
   }
   .original-field p {
-    max-height: 116px;
-    overflow: auto;
     line-height: 1.7;
   }
   .fork-cut {
