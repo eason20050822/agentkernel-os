@@ -1,5 +1,5 @@
 // Audit the built replay only. Exit 0 for no axe violations, 1 for violations, 2 for an incomplete run.
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
@@ -18,6 +18,12 @@ const ready = {
   trace: '.wf-name',
   fork: '.fork-input textarea',
   chaos: '.bench-ledger tbody tr:nth-child(3)',
+}
+
+function counts(items, key) {
+  return Object.fromEntries(
+    Object.entries(Object.groupBy(items, key)).map(([name, group]) => [name, group.length]),
+  )
 }
 
 async function settle(page) {
@@ -95,7 +101,7 @@ async function audit(page, route, report) {
     const legend = page.locator('.trend-legend button')
     for (const index of [0, 1]) {
       await legend.nth(index).press('Enter')
-      await page.locator('.trend-legend button[aria-pressed=false]').nth(0).waitFor()
+      await expect(legend.nth(index)).toHaveAttribute('aria-pressed', 'false')
       await scan('overview/series-' + (index + 1) + '-hidden', '.trend-legend')
     }
   }
@@ -160,6 +166,7 @@ async function main() {
           await page.goto(origin + '/#/' + route)
           await page.locator('main h1').waitFor()
           await page.locator(selector).first().waitFor()
+          await expect(page.getByRole('button', { name: '选择数据来源' })).toHaveText('静态回放')
           await page.addScriptTag({ path: axe })
           report.axe ??= await page.evaluate(() => window.axe.version)
           await audit(page, route, report)
@@ -173,24 +180,21 @@ async function main() {
   }
   const findings = report.scans.flatMap((s) => s.violations.flatMap((v) => v.nodes))
   const pending = report.scans.flatMap((s) => s.incomplete.flatMap((v) => v.nodes))
-  report.summary = {
+  const summary = {
     documents: report.scans.filter((s) => !s.selector).length,
     interactions: report.scans.filter((s) => s.selector).length,
     violationNodes: findings.length,
-    byImpact: Object.fromEntries(
-      Object.entries(Object.groupBy(findings, (n) => n.impact)).map(([impact, nodes]) => [
-        impact,
-        nodes.length,
-      ]),
-    ),
+    byImpact: counts(findings, (n) => n.impact),
     incompleteNodes: pending.length,
+    reviewReasons: counts(pending, (n) => n.any[0]?.data?.messageKey ?? 'other'),
+    focusChecks: report.focusChecks.length,
     focusReview: report.focusChecks.filter((c) => !c.ok).length,
   }
-  console.log('axe ' + report.axe, report.summary)
+  console.log('axe ' + report.axe, summary)
   if (values.json) {
     const file = resolve(values.json)
     await mkdir(dirname(file), { recursive: true })
-    await writeFile(file, JSON.stringify(report, null, 2) + '\n')
+    await writeFile(file, JSON.stringify({ summary, ...report }, null, 2) + '\n')
   }
   if (findings.length) process.exitCode = 1
 }

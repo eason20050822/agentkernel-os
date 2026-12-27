@@ -37,6 +37,11 @@ jobs:
           ruff format --check backend scripts tests
       - name: Run all tests including 100-task fault recovery and replay
         run: python -m pytest -q
+      - name: Verify published benchmark and replay data
+        if: matrix.python == '3.14'
+        run: |
+          python -m scripts.verify_benchmark
+          python -m scripts.verify_recordings
 
   frontend:
     name: Node 24 and Chromium
@@ -67,6 +72,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Exercise the built site and isolated local API
         run: npm run test:e2e -- --project=chromium --forbid-only
+      - name: Audit keyboard paths and WCAG rules on the built replay
+        run: npm run test:a11y
+      - name: Check the self-contained build without a server
+        run: |
+          npm run standalone
+          npm run test:standalone
       - name: Reject private files and links before packaging
         run: |
           test -s dist/index.html

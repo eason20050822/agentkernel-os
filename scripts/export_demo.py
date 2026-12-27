@@ -34,7 +34,7 @@ HOLD = {
 def write_json(path: Path, data: Doc) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     staged = path.with_suffix(".tmp")
-    staged.write_text(encode(data) + "\n", encoding="utf-8")
+    staged.write_text(encode(data) + "\n", encoding="utf-8", newline="\n")
     staged.replace(path)
 
 
