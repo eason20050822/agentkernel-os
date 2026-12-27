@@ -8,7 +8,7 @@ from backend.kernel.router import CircuitBreaker, NoRouteAvailable, Router
 
 
 def test_score_is_bounded_and_explains_each_feature() -> None:
-    router = Router()
+    router = Router(threshold=0.55)
     empty = router.choose("")
     assert (empty.tier, empty.score) == ("fast", 0.0)
     assert router.choose("你好").tier == "fast"
@@ -20,6 +20,26 @@ def test_score_is_bounded_and_explains_each_feature() -> None:
     assert router.choose("x", depth=99, tools=99).score == 1.0
     for feature in ("depth=2", "tools=1", "entropy=", "chars=", "threshold=0.55"):
         assert feature in edge.reason
+
+
+@pytest.mark.parametrize(
+    ("prompt", "depth", "tier"),
+    [
+        ("单点更新是否会破坏其他分区的一致性？", 0, "strong"),
+        ("Should we change the timeout before measuring tail latency?", 0, "strong"),
+        ("若取消订单限流，预计会出现哪些风险？", 0, "strong"),
+        ("请列出推理服务最近十条告警", 7, "fast"),
+        ("Copy the last metric verbatim", 9, "fast"),
+        ("列出三种办法并评估各自风险", 0, "strong"),
+        ("List all actions and explain why each failed", 0, "strong"),
+    ],
+)
+def test_requested_operation_can_override_topological_depth(prompt, depth, tier):
+    decision = Router().choose(prompt, depth=depth)
+    assert decision.tier == tier
+    assert "intent=" in decision.reason
+    assert "threshold=0.5" in decision.reason
+    assert Router().choose(prompt, depth=depth, override="fast").tier == "fast"
 
 
 def test_entropy_distinguishes_equal_length_prompts() -> None:

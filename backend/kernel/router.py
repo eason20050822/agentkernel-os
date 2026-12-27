@@ -8,6 +8,7 @@ an earlier circuit generation cannot affect a recovery probe.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -16,6 +17,28 @@ from time import monotonic
 
 # Illustrative USD per million (input, output) tokens. Override for the provider.
 DEFAULT_PRICES = {"fast": (0.15, 0.60), "strong": (2.50, 10.00)}
+DEFAULT_ROUTE_THRESHOLD = 0.50
+
+# A deep DAG may end in a transcription and a one-line root task may be
+# irreversible. Classify the requested operation, not the length of its data.
+_READ_ONLY = re.compile(
+    r"^(?:请|麻烦|帮我|please\s+)?(?:只|仅|原样|逐字|直接|用一句话|一句话)?(?:"
+    r"列出|查出|抽取|摘[录出]|提取|复述|转述|抄[写录下出]|翻译|转写|朗读|读取|格式化|"
+    r"(?:从|把|将|用).{0,64}(?:摘出|提取|替换为|转成|转换成|转述|改成|改写|翻译)|"
+    r"(?:copy|repeat|quote|transcribe|translate|format|reformat|lowercase|uppercase|"
+    r"convert|extract|return|read|print|list|render|restate|reword|paraphrase|say)\b)",
+    re.I,
+)
+_REASONING = re.compile(
+    r"是否|能否|应该|可否|可以.{0,24}吗|能.{0,32}吗|判断|决策|评估|风险|给出.{0,10}条件|"
+    r"如果|假设|若(?!干)|推断|逻辑推理|推理出|推导|反事实|因果|为什么|为何|归因|瓶颈|根因|"
+    r"权衡|规划|设计|制定.{0,12}(?:方案|计划|策略)|最优|最短|推演|"
+    r"\b(?:should|would|whether|what if|if|suppos(?:e|ing)|had we|without|"
+    r"safe to|decide|assess|weigh|evaluate|justify|infer|indirectly|deduce|trace|"
+    r"why|reason|caus(?:al|ality)|reconcile|trade-?offs?|prioriti[sz]e|"
+    r"plan|design|strategy|schedule|optimi[sz]e|recommend|propose)\b",
+    re.I,
+)
 
 
 class NoRouteAvailable(RuntimeError):
@@ -127,10 +150,21 @@ def _score(prompt: str, depth: int, tools: int) -> tuple[float, str]:
     t = 0.15 * min(tools, 4)
     length = 0.40 * min(len(prompt) / 2048, 1.0)
     diversity = 0.25 * min(entropy / 6, 1.0)
-    score = round(min(1.0, d + t + length + diversity), 6)
+    score = min(1.0, d + t + length + diversity)
+    instruction = sample[:512].strip()
+    if _REASONING.search(instruction):
+        intent = "reason"
+        score = max(score, 0.60 + 0.2 * score)
+    elif tools <= 1 and _READ_ONLY.search(instruction):
+        intent = "extract"
+        score = min(score, 0.45)
+    else:
+        intent = "general"
+    score = round(score, 6)
     return score, (
         f"depth={depth}(+{d:.2f}), tools={tools}(+{t:.2f}), "
-        f"chars={len(prompt)}(+{length:.2f}), entropy={entropy:.2f}(+{diversity:.2f})"
+        f"chars={len(prompt)}(+{length:.2f}), entropy={entropy:.2f}(+{diversity:.2f}), "
+        f"intent={intent}"
     )
 
 
@@ -141,7 +175,7 @@ class Router:
         self,
         *,
         prices: Mapping[str, tuple[float, float]] | None = None,
-        threshold: float = 0.55,
+        threshold: float = DEFAULT_ROUTE_THRESHOLD,
         failure_threshold: int = 3,
         cooldown: float = 30.0,
         clock: Callable[[], float] = monotonic,
