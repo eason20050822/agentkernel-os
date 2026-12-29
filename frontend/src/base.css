@@ -137,9 +137,6 @@ option {
 strong {
   font-weight: 680;
 }
-.sr-only:not(:focus) {
-  position: absolute;
-}
 .layout {
   width: min(100%, 1680px);
   margin: auto;
@@ -406,8 +403,7 @@ strong {
   font-size: 13px;
   min-width: 0;
 }
-.field > span:first-child,
-.field-label {
+.field > span:first-child {
   color: #c5d2e1;
   font-size: 12px;
   font-weight: 580;

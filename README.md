@@ -1,15 +1,24 @@
 # AgentKernel-OS
 
-让多智能体任务在进程崩溃后接着跑，回到任意已启动步骤改写输入，再把两条时间线放在一起核对。
+[![CI](https://img.shields.io/github/actions/workflow/status/eason20050822/agentkernel-os/deploy-pages.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/eason20050822/agentkernel-os/actions/workflows/deploy-pages.yml)
+[![GitHub Pages](https://img.shields.io/github/deployments/eason20050822/agentkernel-os/github-pages?label=Pages&logo=github)](https://eason20050822.github.io/agentkernel-os/)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![SQLite WAL](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
+[![MIT License](https://img.shields.io/badge/License-MIT-17866B)](LICENSE)
 
-[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos) · [混沌压测](docs/CHAOS_BENCHMARK_REPORT.md) · [架构与源码导读](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md)
+**面向长程多智能体的 AI Infra 运行时**支持 Time-Travel 分叉与 L1/L2/L3 上下文虚拟内存，通过 Event Sourcing 复用已提交回执（100 任务模拟压测中**重复成功调用为 0**），通过 Singleflight 让槽与合流使高延迟场景下的**成功任务 P95 降低 40.81%**（四对实验的降幅中位数）。
 
-![在同一时间轴查看调度负载、三级内存、事件流和模型路由](docs/images/overview.png)
+[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)
+
+[三天上手指南](docs/STUDY_PLAN_3DAYS.md) · [架构与源码](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [压测报告与原始数据](docs/CHAOS_BENCHMARK_REPORT.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md)
+
+[![内核总览，查看并发槽位、上下文分页、事件流与模型路由](docs/images/overview.png)](https://eason20050822.github.io/agentkernel-os/)
 
 ## 先用 90 秒走完一次故障复盘
 
 1. 打开[执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace)，点「崩溃」。时间线定位到故障节点，右侧显示事件序号、输入检查点和恢复记录。缩放、展开子调用，或切换到 DAG 看并行关系。
-2. 打开[执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)，沿用默认的支付网关任务，在最后一步点「创建分支 B」。核对模型、超时重试、最终建议和新增成本。切换计费范围可把原分支也限制在同一段。
+2. 打开[时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork)，保留支付网关任务的「提交处置建议」检查点，点「创建分支 B」。选择「从检查点起」，对照两条分支的最终建议、超时重试和新增费用。
 3. 在[混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)看三组实测。调高 Worker 中断概率再推演，留意数据来源标签。想把参数真正交给 Python，启动下方的本机模式。
 
 | 数据来源 | 可以做什么 | 计算发生在哪里 |
@@ -84,11 +93,7 @@ python -m pip install -r requirements-dev.txt
 # 只在 artifacts 写入试验结果，同时保留 SQLite 便于检查
 python -m backend.chaos.run_stress_bench --output-dir artifacts/trial --database events.db
 
-# 本命令会同时刷新仓库中的 JSON、前端摘要与压测报告
-python -m backend.chaos.run_stress_bench
-
-# 重新录制静态演示，再构建前端
-python -m scripts.export_demo
+# 只读核对已发布的基准、录制与配对实验，再构建前端
 python -m scripts.verify_benchmark
 python -m scripts.verify_recordings
 python -m scripts.publish_comparisons
@@ -96,6 +101,8 @@ npm --prefix frontend run build
 ```
 
 用 `--help` 查看五类故障、延迟、并发和预算参数。重用同一输出目录时请选择一个新数据库名。首次运行和自定义压测都无需付费模型。
+
+> **维护发布数据时再运行** `python -m backend.chaos.run_stress_bench`（不带 `--output-dir`）和 `python -m scripts.export_demo`。前者重写仓库基准、前端摘要及报告主表，后者覆盖静态录制。练习时将新数据写入 `artifacts/` 即可。
 
 ## 从一次请求读懂内核
 
@@ -155,3 +162,16 @@ npm run capture
 端到端测试会自己启动生产预览和临时 API，无需手工启动服务。要检查三个浏览器，先运行 `npx playwright install chromium firefox webkit`，再设置 `$env:AK_ALL_BROWSERS='1'` 并运行 `npm run test:e2e -- --workers=1`。`npm run capture` 从构建产物重新生成上方所有截图。
 
 [CI](.github/workflows/ci.yml) 在合并请求上运行测试。[Pages 工作流](.github/workflows/deploy-pages.yml) 在目标仓库的 `main` 分支通过同一套检查后，部署已验证的 `frontend/dist`。Vite 使用相对资源路径和 Hash 路由，公开页面仅提供静态功能。
+
+## 开源许可
+
+本项目采用 [MIT License](LICENSE)。Copyright © 2026 eason20050822。
+
+## AI Agent 全栈作品集矩阵
+
+| 仓库 | 工程方向 | 在线体验 | 建议先观察 |
+| --- | --- | --- | --- |
+| [AgentKernel-OS](https://github.com/eason20050822/agentkernel-os) | 运行时与调度 | [内核控制台](https://eason20050822.github.io/agentkernel-os/) | 进程中断后，哪个步骤复用了模型回执？ |
+| [DeepResearch-Studio](https://github.com/eason20050822/deepresearch-agent-studio) | 多智能体研究与证据核查 | [研究工作台](https://eason20050822.github.io/deepresearch-agent-studio/) | 引文年份与问题不符时，系统如何补查？ |
+| [RepoPilot-Agent](https://github.com/eason20050822/repopilot-coding-agent) | 代码定位、补丁与回归测试 | [修复工作台](https://eason20050822.github.io/repopilot-coding-agent/) | 补丁让已有测试失败时，系统如何回退？ |
+| [DataOps-GuardAgent](https://github.com/eason20050822/dataops-guard-agent) | 自然语言问数与只读 SQL | [问数工作台](https://eason20050822.github.io/dataops-guard-agent/#/ask) | 如何从图表追到指标口径与查询证据？ |
