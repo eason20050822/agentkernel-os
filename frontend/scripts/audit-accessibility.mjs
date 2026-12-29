@@ -18,6 +18,7 @@ const ready = {
   trace: '.wf-name',
   fork: '.fork-input textarea',
   chaos: '.bench-ledger tbody tr:nth-child(3)',
+  'chaos?evidence=7b': '.proof-steps .retained',
 }
 
 function counts(items, key) {
@@ -118,6 +119,19 @@ async function audit(page, route, report) {
     await first('.dg-node.dg-other').waitFor()
     await scan('dag/parallel-step', '.dg-root')
     await hover('dag/sibling-hover', '.dg-node.dg-other')
+  }
+  if (route === 'chaos?evidence=7b') {
+    const receipt = page.locator('.proof-steps button').nth(3)
+    await receipt.press('Enter')
+    await expect(receipt).toHaveAttribute('aria-expanded', 'true')
+    await scan('7b/receipt', '#proof-receipt')
+    await receipt.press('Enter')
+    await button('占槽').press('Enter')
+    await expect(button('占槽')).toHaveAttribute('aria-pressed', 'true')
+    await scan('7b/held', '.proof-slot')
+    await first('.proof-meta summary').press('Enter')
+    await focusCheck('7B provenance', '.proof-meta summary')
+    await scan('7b/metadata', '.proof-meta')
   }
   if (route === 'fork') {
     await button('创建分支 B').press('Enter')

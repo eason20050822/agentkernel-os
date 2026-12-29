@@ -38,7 +38,7 @@ export function ModeDialog({ mode, onClose }: { mode: Mode; onClose: () => void 
           <Database />
           <span>
             <strong>静态回放</strong>
-            <small>查看 15 个模拟器任务与 3 条分叉的实测轨迹。无需密钥或服务。</small>
+            <small>查看 15 个模拟器任务、3 条分叉，以及独立的 7B 推理归档。无需密钥或服务。</small>
           </span>
           {mode === 'replay' && <Check />}
         </button>
@@ -270,6 +270,12 @@ export function Help({ mode, onClose }: { mode: Mode; onClose: () => void }) {
           {mode === 'replay'
             ? '自定义参数使用浏览器推演，原始基准来自本地实跑。'
             : '本机压测始终使用独立的免费模拟器。'}
+        </p>
+        <p>
+          <strong>04 · 核对真实推理</strong>
+          <br />
+          在混沌实验室打开「真实 7B
+          强杀续传实证」，点击第四步对照原文和分叉。这里使用固定归档，不会向模型发请求。
         </p>
         <div className="modal-foot">
           <a

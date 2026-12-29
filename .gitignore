@@ -9,6 +9,9 @@ var/
 *.db-*
 *.log
 *.pem
+*.gguf
+*.gguf.part
+engine.key
 
 # Python
 .venv*/

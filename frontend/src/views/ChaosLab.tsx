@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDownToLine,
   BookOpen,
@@ -35,6 +35,7 @@ import { simulateChaos } from '../sim/chaos'
 import type { Benchmark, Mode, Rates, RunnerStats } from '../types'
 import './chaos.css'
 
+const RealRecovery = lazy(() => import('./RealRecovery'))
 const normal = benchmark.config.rates
 const faultItems = [
   { key: 'rate_limit', icon: Gauge },
@@ -481,7 +482,7 @@ function PairedBenchmarks() {
   )
 }
 
-export function ChaosLab({ mode }: { mode: Mode }) {
+export function ChaosLab({ mode, showEvidence }: { mode: Mode; showEvidence: boolean }) {
   const [rates, setRates] = useState<Rates>(normal)
   const [data, setData] = useState(benchmark)
   const [source, setSource] = useState<keyof typeof sources>('measured')
@@ -553,6 +554,8 @@ export function ChaosLab({ mode }: { mode: Mode }) {
         : data
     downloadJSON(report, 'chaos-' + source + '.json')
   }
+  // Keep the lab mounted so the fixed report cannot reset sliders or a live benchmark.
+  if (showEvidence) return <RealRecovery />
   return (
     <>
       <header className="title-row">
@@ -661,6 +664,7 @@ export function ChaosLab({ mode }: { mode: Mode }) {
           </section>
           <Architecture data={data} source={source} />
         </div>
+        <RealRecovery compact />
         <BenchTable
           runners={data.runners}
           cache={source === 'estimate' ? undefined : data.audit.cache}

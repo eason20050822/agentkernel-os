@@ -90,6 +90,21 @@ async function check(page, mobile) {
   await expect(page.locator('.architecture-bench svg.recharts-surface')).toBeVisible()
   await fits()
 
+  await activate(page.getByRole('link', { name: /真实 7B 强杀续传实证/ }))
+  await expect(page.locator('.proof-steps li')).toHaveCount(6)
+  await expect(page.locator('.proof-apps code')).toHaveCount(2)
+  await activate(page.locator('.proof-steps button').nth(3))
+  await expect(page.locator('#proof-receipt')).toContainText('case:decision:llm')
+  await expect(page.locator('#proof-receipt')).toContainText('分叉 · 代理')
+  await activate(page.locator('.proof-steps button').nth(3))
+  await activate(button('占槽'))
+  await expect(page.locator('.proof-slot .proof-note')).toContainText('0/2')
+  await activate(button('让槽'))
+  await expect(page.locator('.proof-slot .proof-note')).toContainText('2/2')
+  await activate(page.locator('.proof-meta summary'))
+  await expect(page.locator('.proof-meta code').first()).toHaveText(/^[a-f0-9]{64}$/)
+  await fits()
+
   // Exercise every lazy JSON loader, including recorded child traces outside the picker.
   if (!mobile) {
     for (const { run_id } of recordings) {

@@ -9,9 +9,9 @@
 
 **面向长程多智能体的 AI Infra 运行时**支持 Time-Travel 分叉与 L1/L2/L3 上下文虚拟内存，通过 Event Sourcing 复用已提交回执（100 任务模拟压测中**重复成功调用为 0**），通过 Singleflight 让槽与合流使高延迟场景下的**成功任务 P95 降低 40.81%**（四对实验的降幅中位数）。
 
-[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)
+[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos) · [真实 7B 实证](https://eason20050822.github.io/agentkernel-os/#/chaos?evidence=7b)
 
-[三天上手指南](docs/STUDY_PLAN_3DAYS.md) · [架构与源码](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [压测报告与原始数据](docs/CHAOS_BENCHMARK_REPORT.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md)
+[三天上手指南](docs/STUDY_PLAN_3DAYS.md) · [架构与源码](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [压测报告与原始数据](docs/CHAOS_BENCHMARK_REPORT.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md) · [应用接入](examples/README.md)
 
 [![内核总览，查看并发槽位、上下文分页、事件流与模型路由](docs/images/overview.png)](https://eason20050822.github.io/agentkernel-os/)
 
@@ -24,11 +24,12 @@
 | 数据来源 | 可以做什么 | 计算发生在哪里 |
 | --- | --- | --- |
 | 静态回放 | 拖动时间轴、检查事件、对比预先跑出的分支、查看 100 任务报告 | 仓库收录了本机模拟器生成的 15 个任务和 3 个分支，浏览器按需读取 |
+| 真实 7B 实证 | 查看六步回执、切换占槽与让槽时间线、导出代理记录 | 本机 Qwen2.5-Coder 7B 实跑后的固定归档，网页不发送推理请求 |
 | 浏览器推演 | 在 Pages 自定义分叉和故障率，离线探索可能的影响 | 浏览器估算，界面和导出均标明来源 |
 | 本机执行 | 发起或取消任务、流式观察、从检查点分叉、重跑三组实验 | FastAPI、asyncio 和本机 SQLite WAL。压测固定使用模拟器 |
 
 <details>
-<summary>查看实拍的执行时间线、分支对比、混沌实验室和 375 px 手机布局</summary>
+<summary>查看执行时间线、分支对比、混沌实验室、真实 7B 实证和 375 px 手机布局</summary>
 
 ![包含重试与中断标记的并发执行时间线](docs/images/timeline.png)
 
@@ -36,13 +37,42 @@
 
 ![混沌实验室的三组生存率、费用和内存实验](docs/images/chaos.png)
 
+[![真实 7B 强杀后的回执、并发计时与应用接入](docs/images/real-llm.png)](https://eason20050822.github.io/agentkernel-os/#/chaos?evidence=7b)
+
 <img src="docs/images/mobile.png" width="375" alt="375 像素宽度下的执行追踪" />
 
 </details>
 
+## 本机 Qwen 7B · 进程被杀之后还要再推理吗？
+
+本轮在 Intel Core i9-14900HX 上用 4 个 CPU 线程运行 Qwen2.5-Coder 7B Instruct Q4_K_M。在支付网关的六步演练中，父进程从 SQLite WAL 确认前三张模型回执，在第四步工具已完成、模型请求尚未发出时用 `TerminateProcess` 终止 Worker。新进程从头重跑需要 **158.44 s**，从断点续传只需 **117.57 s**，本轮少等 **40.87 s**。独立 HTTP 代理记录了强杀前 3 次、恢复后 3 次请求，前三步均未重发。
+
+| 想核实什么 | 实测证据 |
+| --- | --- |
+| 复用了多少计算 | 前三步串行 HTTP 共 58.84 s，模型服务计时 58.83 s，用量为 547 个输入和 316 个输出 Token。与重启时间差分开计量 |
+| 两个执行槽会不会被等待者占满 | 8 个同键请求只发 1 次推理，7 个等待者让槽。两个独立请求的完成时间从占槽时的 77.41 s、79.57 s 提前到 6.57 s、14.72 s，早于共享请求的 77.48 s |
+| 改了第 4 步还能复用多少 | 时间旅行分叉继承前三步，仅后半程发出 3 次请求，父运行保持原样 |
+
+[查看实证页与模型原文](https://eason20050822.github.io/agentkernel-os/#/chaos?evidence=7b) · [实测报告与复现命令](docs/REAL_LLM_RECOVERY_REPORT.md) · [原始代理日志和事件摘要](backend/chaos/real_llm_recovery.json) · [采集脚本](scripts/run_real_llm_recovery.py)
+
+原运行第 3 至 6 步的模型回答相同，对应四次独立请求。零重发按步骤操作键统计，不能用文本相似度判断。这是共享主机上的单轮实测，未覆盖上游已执行而本地回执尚未提交的故障窗口。v2 的 100 任务压测与 19,200 条历史任务记录单独保存，数据口径见下方报告。
+
+## 把已有 Agent 接入内核
+
+应用通过 [RunSpec 和 Step](backend/models.py) 声明依赖，将工具和模型适配器传给 [Runtime](backend/kernel/durable.py)。同一套事件日志、上下文分页、调度与分叉逻辑可以服务不同业务。安装 Python 依赖后，在根目录运行以下示例。
+
+| 示例 | 本地命令 | 观察点 |
+| --- | --- | --- |
+| [多路研究](examples/durable_deepresearch_dag.py) | `python -m examples.durable_deepresearch_dag` | 两份资料年份不同，补查登记表，恢复后只改写报告 |
+| [只读 SQL 归因](examples/durable_sql_pipeline_dag.py) | `python -m examples.durable_sql_pipeline_dag` | 三次查询拆解渠道贡献，模型重试复用查询回执，来源独立熔断 |
+
+两个教学应用使用离线模板和临时数据库，便于检查每条回执。接入自有检索、数据源和生成模型前，先读[应用与平台的职责边界](examples/README.md)。
+
 ## 在自己的机器上运行
 
-需要 Python 3.10+、Node.js 24 和 npm。首次启动需要联网安装依赖。默认不配置密钥即可运行，之后可以离线启动。
+只想离线演示时，将[单文件控制台](https://eason20050822.github.io/agentkernel-os/AgentKernel-OS.html)另存为 HTML 后双击打开。六步模型原文、分叉、时间线和 JSON 导出都在文件内，查阅 GitHub 源码链接才需要联网。
+
+要启动可执行新任务的本机服务，需要 Python 3.10+、Node.js 24 和 npm。首次启动需要联网安装依赖。默认不配置密钥即可运行，之后可以离线启动。
 
 ```powershell
 git clone https://github.com/eason20050822/agentkernel-os.git
@@ -53,7 +83,7 @@ Set-Location agentkernel-os
 脚本管理项目内的 `.venv`、前端依赖和生产构建。默认打开[本机控制台](http://127.0.0.1:5173/?local=1#/overview)，[API 文档](http://127.0.0.1:8000/docs)列出完整请求结构。按 Ctrl+C 停止。若端口占用，可用 `.\start_local.ps1 -ApiPort 8100 -WebPort 5174`。其他系统可在仓库根目录运行 `python3 -m scripts.serve`。
 
 - 已有构建时，`.\start_local.ps1 -SkipInstall` 直接启动。修改前端源码或录制数据后请重新构建。
-- 仅需离线演示时，在安装了前端依赖的仓库根目录运行 `npm --prefix frontend run standalone`，双击 `artifacts/AgentKernel-OS.html`。该文件内嵌四个面板、字体、图标和所有录制，支持断网打开。运行 `npm --prefix frontend run test:standalone` 可用 Playwright 验收。
+- 自行生成单文件版时，在安装了前端依赖的仓库根目录运行 `npm --prefix frontend run standalone`，双击 `artifacts/AgentKernel-OS.html`。该文件内嵌四个面板、字体、图标和所有录制，支持断网打开。运行 `npm --prefix frontend run test:standalone` 可用 Playwright 验收。
 - `.\start_local.ps1 -SmokeTest` 使用临时数据库、强制模拟器，验证前端资源、SSE 和最终回放后退出。需先完成首次安装和构建。
 - 在本机「新建运行」中选择支付网关、推理服务或数据仓库，保留演示故障。等任务完成，选中带工具的步骤，修改观测值并分叉。新分支有独立的运行 ID，父分支仍可核对。
 
@@ -135,7 +165,7 @@ SSE 的 `id` 是全库单调递增的事件序号。断线后用 `Last-Event-ID`
 复制 [`.env.example`](.env.example) 为根目录 `.env`，配置两档的 `BASE_URL`、`MODEL`、`API_KEY`，设置 `AK_PROVIDER=openai` 后重启。兼容性按 `POST /chat/completions` 协议判断，地址须包含相应版本路径。可将两个档位分别指向兼容该协议的 DeepSeek、Qwen、GLM、OpenAI 或本机 Ollama 端点。远程地址要求 HTTPS 和密钥。本机无密钥服务需要显式选择 `openai`。可用 `AK_FAST_2_*`、`AK_STRONG_2_*` 扩展轮转池。
 
 - `AK_PROVIDER=auto` 在主档位配置密钥后启用远程适配器。强制离线请用 `simulator`。接入真实模型后，普通任务和分叉可能产生费用，演示故障及重试也可能增加请求数。单价由用户配置。
-- 远程适配器用 HTTP 模拟传输测试。仓库数据来自可注入故障的本地模拟器，无法据此推断线上模型质量或账单。
+- 兼容适配器有 HTTP 模拟传输单测，也经过[本机 Qwen 真模型实验](docs/REAL_LLM_RECOVERY_REPORT.md)。v2 压测、静态任务和预设分叉继续使用故障模拟器。两组数据都不能推断线上模型质量或账单。
 - 任务说明、模型输出和工具观测会持久化到本地。只在可信环境使用，避免在输入和导出文件中包含密钥或敏感信息。前端构建只带公开录制数据。
 
 ## 工程边界与检查
@@ -145,8 +175,9 @@ SSE 的 `id` 是全库单调递增的事件序号。断线后用 `Last-Event-ID`
 ```powershell
 python -m pytest -q
 python -m pytest -q --cov=backend --cov-branch --cov-report=term-missing
-ruff check backend scripts tests
-ruff format --check backend scripts tests
+python -m scripts.run_real_llm_recovery --verify
+ruff check backend examples scripts tests
+ruff format --check backend examples scripts tests
 Set-Location frontend
 npm ci
 npm run lint

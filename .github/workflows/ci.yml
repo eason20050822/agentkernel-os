@@ -33,8 +33,8 @@ jobs:
       - name: Lint and check formatting
         if: matrix.python == '3.14'
         run: |
-          ruff check backend scripts tests
-          ruff format --check backend scripts tests
+          ruff check backend examples scripts tests
+          ruff format --check backend examples scripts tests
       - name: Run all tests including 100-task fault recovery and replay
         run: python -m pytest -q
       - name: Verify published benchmark and replay data
@@ -43,6 +43,7 @@ jobs:
           python -m scripts.verify_benchmark
           python -m scripts.verify_recordings
           python -m scripts.publish_comparisons
+          python -m scripts.run_real_llm_recovery --verify
 
   frontend:
     name: Node 24 and Chromium
@@ -79,6 +80,9 @@ jobs:
         run: |
           npm run standalone
           npm run test:standalone
+      - name: Include the verified offline replay in the Pages deployment
+        if: inputs.upload_pages
+        run: install -m 0644 ../artifacts/AgentKernel-OS.html dist/AgentKernel-OS.html
       - name: Reject private files and links before packaging
         run: |
           test -s dist/index.html

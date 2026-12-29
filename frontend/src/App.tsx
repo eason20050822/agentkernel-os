@@ -60,8 +60,9 @@ export default function App() {
     return '#/' + target + (params.size ? '?' + params : '')
   }
   useEffect(() => {
-    document.title = tabs.find((item) => item.key === view)!.title + ' · AgentKernel OS'
-  }, [view])
+    const title = route.evidence ? '真实 7B 强杀续传实证' : tabs.find((item) => item.key === view)!.title
+    document.title = title + ' · AgentKernel OS'
+  }, [view, route.evidence])
 
   return (
     <>
@@ -158,7 +159,7 @@ export default function App() {
           {view === 'overview' && fleet && (
             <Overview mode={mode} fleet={fleet} time={time} onStart={start} />
           )}
-          {view === 'chaos' && <ChaosLab mode={mode} />}
+          {view === 'chaos' && <ChaosLab mode={mode} showEvidence={route.evidence} />}
           {view !== 'chaos' && !fleet && !failed && (
             <div className="empty">
               <LoaderCircle className="spin" />
@@ -211,11 +212,13 @@ export default function App() {
       <footer className="layout page-foot">
         <span>
           AgentKernel OS <b>·</b>{' '}
-          {mode === 'replay'
-            ? '模拟器实测回放'
-            : fleet?.provider.startsWith('sim')
-              ? '本机模拟器'
-              : '本机服务'}
+          {route.evidence
+            ? '本机 7B 推理归档'
+            : mode === 'replay'
+              ? '模拟器实测回放'
+              : fleet?.provider.startsWith('sim')
+                ? '本机模拟器'
+                : '本机服务'}
         </span>
         <button onClick={() => go('chaos')}>基准与方法</button>
       </footer>

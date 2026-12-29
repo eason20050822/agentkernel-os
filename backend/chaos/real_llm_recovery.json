@@ -1,0 +1,3189 @@
+{
+  "schema": 1,
+  "started_utc": "2026-12-29T10:27:29+00:00",
+  "host": {
+    "os": "Windows",
+    "python": "3.11.9",
+    "sqlite": "3.45.1"
+  },
+  "steps": [
+    {
+      "key": "observe",
+      "agent": "metrics",
+      "label": "归纳范围",
+      "prompt": "归纳范围。结合本步证据和已有记录，写出判断、依据和仍未知的事实。",
+      "deps": [],
+      "priority": 0,
+      "tool": "read",
+      "evidence": "支付网关 P95 从 180 ms 增至 820 ms，订单查询正常。",
+      "tool_result": null,
+      "tier": null,
+      "importance": 0.5,
+      "recall": ""
+    },
+    {
+      "key": "compare",
+      "agent": "release",
+      "label": "核对时序",
+      "prompt": "核对时序。结合本步证据和已有记录，写出判断、依据和仍未知的事实。",
+      "deps": [
+        "observe"
+      ],
+      "priority": 0,
+      "tool": "read",
+      "evidence": "14:00 灰度发布 v18。14:08 首次报警。没有分版本错误率。",
+      "tool_result": null,
+      "tier": null,
+      "importance": 0.5,
+      "recall": ""
+    },
+    {
+      "key": "diagnose",
+      "agent": "analyst",
+      "label": "提出假设",
+      "prompt": "提出假设。结合本步证据和已有记录，写出判断、依据和仍未知的事实。",
+      "deps": [
+        "compare"
+      ],
+      "priority": 0,
+      "tool": "read",
+      "evidence": "上游未见限流，连接池等待 P95 为 460 ms。因果未确认。",
+      "tool_result": null,
+      "tier": null,
+      "importance": 0.5,
+      "recall": ""
+    },
+    {
+      "key": "decision",
+      "agent": "commander",
+      "label": "拟定方案",
+      "prompt": "拟定方案。结合本步证据和已有记录，写出判断、依据和仍未知的事实。",
+      "deps": [
+        "diagnose"
+      ],
+      "priority": 0,
+      "tool": "read",
+      "evidence": "只允许暂停灰度，版本回滚需要单独审批。",
+      "tool_result": null,
+      "tier": null,
+      "importance": 0.5,
+      "recall": ""
+    },
+    {
+      "key": "verify",
+      "agent": "reviewer",
+      "label": "设计验证",
+      "prompt": "设计验证。结合本步证据和已有记录，写出判断、依据和仍未知的事实。",
+      "deps": [
+        "decision"
+      ],
+      "priority": 0,
+      "tool": "read",
+      "evidence": "要求连续观察 15 分钟，按版本对照延迟和错误率。",
+      "tool_result": null,
+      "tier": null,
+      "importance": 0.5,
+      "recall": ""
+    },
+    {
+      "key": "handoff",
+      "agent": "writer",
+      "label": "交接摘要",
+      "prompt": "交接摘要。结合本步证据和已有记录，写出判断、依据和仍未知的事实。",
+      "deps": [
+        "verify"
+      ],
+      "priority": 0,
+      "tool": "read",
+      "evidence": "接班人要知道当前决策、待确认项和下一步。",
+      "tool_result": null,
+      "tier": null,
+      "importance": 0.5,
+      "recall": ""
+    }
+  ],
+  "fork_prompt": "变更审批已拒绝。保持当前灰度比例，仅做只读分版本观测。写出决策和理由。",
+  "workers": {
+    "kill": {
+      "pid": 33284,
+      "staged_seq": 27,
+      "staged_kind": "llm.started",
+      "staged_step": "decision",
+      "transaction": true,
+      "synchronous": 2,
+      "mode": "wal",
+      "head": {
+        "seq": 26,
+        "step": "decision",
+        "kind": "tool.completed",
+        "hash": "7dd95d54faa5460d3eff799a8ed7fe1a8dc7c468bd3e777d5774a1937daebf48"
+      },
+      "receipts": [
+        {
+          "step": "observe",
+          "seq": 7,
+          "hash": "5fe313b205cec8f6de34639f6dd8b0658a804681b226c30fcebbfe54061e8841"
+        },
+        {
+          "step": "compare",
+          "seq": 14,
+          "hash": "f1dc1ff25661e288fded9c695643547dc94e7af4198c0cc9394e19e83f4067dd"
+        },
+        {
+          "step": "diagnose",
+          "seq": 21,
+          "hash": "97e599fd1583211d21b6be21bdfb9adfb3bf336bc89a340e24eeac9ba7dda9f7"
+        }
+      ],
+      "method": "TerminateProcess",
+      "kill_us": 59843419,
+      "http_requests": 3,
+      "wal_bytes_after_kill": 786952,
+      "exit": 1,
+      "start_us": 8944,
+      "end_us": 59850716
+    },
+    "resume": {
+      "pid": 41360,
+      "scheduler": {
+        "concurrency": 2,
+        "rate": 100,
+        "burst": 16,
+        "tokens": 16.0,
+        "active_runs": 0,
+        "ready": 0,
+        "running": 0,
+        "peak_running": 1,
+        "parked": 0,
+        "max_parked": 8,
+        "peak_parked": 0,
+        "slot_yields": 0,
+        "started": 3,
+        "completed": 3,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "exit": 0,
+      "start_us": 59851104,
+      "end_us": 177422820
+    },
+    "fresh": {
+      "pid": 42000,
+      "scheduler": {
+        "concurrency": 2,
+        "rate": 100,
+        "burst": 16,
+        "tokens": 16.0,
+        "active_runs": 0,
+        "ready": 0,
+        "running": 0,
+        "peak_running": 1,
+        "parked": 0,
+        "max_parked": 8,
+        "peak_parked": 0,
+        "slot_yields": 0,
+        "started": 6,
+        "completed": 6,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "exit": 0,
+      "start_us": 177428380,
+      "end_us": 335873362
+    },
+    "hold": {
+      "pid": 39084,
+      "scheduler": {
+        "concurrency": 2,
+        "rate": 100,
+        "burst": 16,
+        "tokens": 16.0,
+        "active_runs": 0,
+        "ready": 0,
+        "running": 0,
+        "peak_running": 2,
+        "parked": 0,
+        "max_parked": 0,
+        "peak_parked": 0,
+        "slot_yields": 0,
+        "started": 10,
+        "completed": 10,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "exit": 0,
+      "start_us": 335873706,
+      "end_us": 416459431
+    },
+    "lend": {
+      "pid": 40564,
+      "scheduler": {
+        "concurrency": 2,
+        "rate": 100,
+        "burst": 16,
+        "tokens": 16.0,
+        "active_runs": 0,
+        "ready": 0,
+        "running": 0,
+        "peak_running": 2,
+        "parked": 0,
+        "max_parked": 8,
+        "peak_parked": 7,
+        "slot_yields": 7,
+        "started": 10,
+        "completed": 10,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "exit": 0,
+      "start_us": 416459906,
+      "end_us": 495213502
+    },
+    "fork": {
+      "pid": 40844,
+      "scheduler": {
+        "concurrency": 2,
+        "rate": 100,
+        "burst": 16,
+        "tokens": 16.0,
+        "active_runs": 0,
+        "ready": 0,
+        "running": 0,
+        "peak_running": 1,
+        "parked": 0,
+        "max_parked": 8,
+        "peak_parked": 0,
+        "slot_yields": 0,
+        "started": 3,
+        "completed": 3,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "exit": 0,
+      "start_us": 495213917,
+      "end_us": 599271616
+    }
+  },
+  "engine": {
+    "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+    "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+    "bytes": 4683073536,
+    "server_sha256": "92b90e0cb66455502177d22ca9857c287c92a93a3e2755f0289796087297d7b8",
+    "build": "version: 1.2.0-dev (build 13731, commit 3c13a6e30)",
+    "flags": [
+      "--offline",
+      "--no-ui",
+      "--no-slots",
+      "--no-agent",
+      "--parallel",
+      "2",
+      "--ctx-size",
+      "8192",
+      "--threads",
+      "4",
+      "--seed",
+      "42",
+      "--flash-attn",
+      "on",
+      "--cache-ram",
+      "0",
+      "--no-cache-prompt",
+      "--gpu-layers",
+      "0",
+      "--device",
+      "none",
+      "--no-op-offload",
+      "--no-kv-offload",
+      "--threads-batch",
+      "4"
+    ],
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 512
+    },
+    "device": "CPU · 4 threads"
+  },
+  "proxy": [
+    {
+      "id": 1,
+      "stage": "kill",
+      "key": "case:observe:llm",
+      "request_sha256": "2acb1c3552db8f0d0f92f70890158bad260bc4214d47057d817639369cfa054f",
+      "user": "[metrics] 归纳范围。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n支付网关 P95 从 180 ms 增至 820 ms，订单查询正常。",
+      "context_sha256": "a4799799b8334f22e17ea1329ed58db7205842fc0b69914ce71e76b299676450",
+      "start_us": 899704,
+      "end_us": 13177127,
+      "status": 200,
+      "response_sha256": "a32fa1bdb76cb4f521b239618985b731a691eda849c62b06d37adb423a0ed61d",
+      "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-TQfKsZjwH7qvdYBxupM1RU3TZl48nNFB",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 94,
+      "completion_tokens": 72,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 94,
+        "prompt_ms": 2794.352,
+        "prompt_per_token_ms": 29.727148936170213,
+        "prompt_per_second": 33.63928381249034,
+        "predicted_n": 72,
+        "predicted_ms": 9479.035,
+        "predicted_per_token_ms": 133.5075352112676,
+        "predicted_per_second": 7.4902139300044785
+      }
+    },
+    {
+      "id": 2,
+      "stage": "kill",
+      "key": "case:compare:llm",
+      "request_sha256": "66ee316caf6fbe17e6f28853165e9e24166129627638c230cb713f395d2c1bce",
+      "user": "[release] 核对时序。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n14:00 灰度发布 v18。14:08 首次报警。没有分版本错误率。",
+      "context_sha256": "348e21fa370716ed1647339ef0207c192220f665be2b5153a35e60b536f44f36",
+      "start_us": 13194157,
+      "end_us": 32080374,
+      "status": 200,
+      "response_sha256": "388e7f1af45bfaab6deff88e386aa4dfeec48f503a009e671604790a0db01355",
+      "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-KEg707ISunjjw1bEJyVtK4SS8ObGAsj2",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 174,
+      "completion_tokens": 110,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 174,
+        "prompt_ms": 4110.914,
+        "prompt_per_token_ms": 23.62594252873563,
+        "prompt_per_second": 42.326353701390985,
+        "predicted_n": 110,
+        "predicted_ms": 14772.153,
+        "predicted_per_token_ms": 135.5243394495413,
+        "predicted_per_second": 7.3787483787908235
+      }
+    },
+    {
+      "id": 3,
+      "stage": "kill",
+      "key": "case:diagnose:llm",
+      "request_sha256": "ba7e5ef601c84ca8c90fd0fb373293931ccbb54404a65bbc82cb4255c2ae1198",
+      "user": "[analyst] 提出假设。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n上游未见限流，连接池等待 P95 为 460 ms。因果未确认。",
+      "context_sha256": "07c8a8831f27ac0fda6b6af262ef0de600cd51014f57539bee08e33663c52519",
+      "start_us": 32099437,
+      "end_us": 59778330,
+      "status": 200,
+      "response_sha256": "eca87a77fb03b1a6d8c44d736efe619daa8c79fdcd1726b5fc068eb551770534",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-scqdyIYocsxCUPFRhc9AyB8oStt9c3FM",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 279,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 279,
+        "prompt_ms": 8182.733,
+        "prompt_per_token_ms": 29.32879211469534,
+        "prompt_per_second": 34.096187667372256,
+        "predicted_n": 134,
+        "predicted_ms": 19493.15,
+        "predicted_per_token_ms": 146.56503759398498,
+        "predicted_per_second": 6.822909586187968
+      }
+    },
+    {
+      "id": 4,
+      "stage": "resume",
+      "key": "case:decision:llm",
+      "request_sha256": "1bed2e14c70fc31d42a6939a182f1ffa8f58e15210a0513f8004711bbde72f8b",
+      "user": "[commander] 拟定方案。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n只允许暂停灰度，版本回滚需要单独审批。",
+      "context_sha256": "d18970c802e99f49c3292061636f9fb4c502043c69eccc1c506ad18706634b84",
+      "start_us": 60845307,
+      "end_us": 95437902,
+      "status": 200,
+      "response_sha256": "76e1b9b7b6227bb4f6c2cf2b74b9fb211849218bc6d72d44a598f96bc34bbdf5",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-jnLsUbdCp3qLQdj0IdTZGSKucOhfvUzm",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 409,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 409,
+        "prompt_ms": 10902.982,
+        "prompt_per_token_ms": 26.657657701711493,
+        "prompt_per_second": 37.512673138412964,
+        "predicted_n": 134,
+        "predicted_ms": 23685.141,
+        "predicted_per_token_ms": 178.08376691729322,
+        "predicted_per_second": 5.615334947763241
+      }
+    },
+    {
+      "id": 5,
+      "stage": "resume",
+      "key": "case:verify:llm",
+      "request_sha256": "15173e420678f5d55c63395c93fe4f55ca5bb4aa1b6b525a4d15f05dbe4e1fcf",
+      "user": "[reviewer] 设计验证。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n要求连续观察 15 分钟，按版本对照延迟和错误率。",
+      "context_sha256": "459ff9f2b9778ad80ce7b27439986d8ddadae2836370b145050d3de6bd55f93e",
+      "start_us": 95461553,
+      "end_us": 137882062,
+      "status": 200,
+      "response_sha256": "6324a07e5ad8c82b0daf250e2b4add1c351aadf412608f4e8bb6180a61d108ef",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-NIYubGbAv2cpPet5WqM1si8FFoaDYzAE",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 548,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 548,
+        "prompt_ms": 18515.335,
+        "prompt_per_token_ms": 33.787107664233574,
+        "prompt_per_second": 29.59708803540417,
+        "predicted_n": 134,
+        "predicted_ms": 23900.993,
+        "predicted_per_token_ms": 179.70671428571427,
+        "predicted_per_second": 5.564622356903748
+      }
+    },
+    {
+      "id": 6,
+      "stage": "resume",
+      "key": "case:handoff:llm",
+      "request_sha256": "ab5c794f839fbf2d3df8216d5ef44dd54318d0a2c2fbb339bfadd9167649a9f4",
+      "user": "[writer] 交接摘要。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n接班人要知道当前决策、待确认项和下一步。",
+      "context_sha256": "a3cdceb5f6c8384fea2552b67463c508dc724e2b79b4af69f7389449d4ec4c15",
+      "start_us": 137898246,
+      "end_us": 177332021,
+      "status": 200,
+      "response_sha256": "97bbe4ff7c822a762531158866f3777d501827eabfe1bb7d3d98387c1924720d",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-bj5jmeSRhU7xrnN7hd6slILbzziWcb0L",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 680,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 680,
+        "prompt_ms": 16961.738,
+        "prompt_per_token_ms": 24.94373235294118,
+        "prompt_per_second": 40.09023131945559,
+        "predicted_n": 134,
+        "predicted_ms": 22468.761,
+        "predicted_per_token_ms": 168.93805263157893,
+        "predicted_per_second": 5.919329508200297
+      }
+    },
+    {
+      "id": 7,
+      "stage": "fresh",
+      "key": "fresh:observe:llm",
+      "request_sha256": "2acb1c3552db8f0d0f92f70890158bad260bc4214d47057d817639369cfa054f",
+      "user": "[metrics] 归纳范围。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n支付网关 P95 从 180 ms 增至 820 ms，订单查询正常。",
+      "context_sha256": "a4799799b8334f22e17ea1329ed58db7205842fc0b69914ce71e76b299676450",
+      "start_us": 178474088,
+      "end_us": 192467569,
+      "status": 200,
+      "response_sha256": "52a0b45bb4d1e894c6b4592bd20b29ee4ef153680b5187680c5aa194e5b28186",
+      "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-WZdoQji0zGzRoT76QS4q4izzSWoqARBP",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 94,
+      "completion_tokens": 72,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 94,
+        "prompt_ms": 2832.406,
+        "prompt_per_token_ms": 30.131978723404256,
+        "prompt_per_second": 33.18733260697796,
+        "predicted_n": 72,
+        "predicted_ms": 11157.854,
+        "predicted_per_token_ms": 157.15287323943662,
+        "predicted_per_second": 6.363230778965203
+      }
+    },
+    {
+      "id": 8,
+      "stage": "fresh",
+      "key": "fresh:compare:llm",
+      "request_sha256": "66ee316caf6fbe17e6f28853165e9e24166129627638c230cb713f395d2c1bce",
+      "user": "[release] 核对时序。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n14:00 灰度发布 v18。14:08 首次报警。没有分版本错误率。",
+      "context_sha256": "348e21fa370716ed1647339ef0207c192220f665be2b5153a35e60b536f44f36",
+      "start_us": 192483027,
+      "end_us": 212613256,
+      "status": 200,
+      "response_sha256": "6e5a6a00fb86c8c169518ad4a772cafcfa4ee6428f9c6180ecebb01f8d6f6c7b",
+      "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-o7BGREVSjfMx2eum2H1z7F4Ei3vV9qsY",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 174,
+      "completion_tokens": 110,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 174,
+        "prompt_ms": 5261.625,
+        "prompt_per_token_ms": 30.239224137931036,
+        "prompt_per_second": 33.069631530183166,
+        "predicted_n": 110,
+        "predicted_ms": 14866.063,
+        "predicted_per_token_ms": 136.3858990825688,
+        "predicted_per_second": 7.332136289211206
+      }
+    },
+    {
+      "id": 9,
+      "stage": "fresh",
+      "key": "fresh:diagnose:llm",
+      "request_sha256": "ba7e5ef601c84ca8c90fd0fb373293931ccbb54404a65bbc82cb4255c2ae1198",
+      "user": "[analyst] 提出假设。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n上游未见限流，连接池等待 P95 为 460 ms。因果未确认。",
+      "context_sha256": "07c8a8831f27ac0fda6b6af262ef0de600cd51014f57539bee08e33663c52519",
+      "start_us": 212624929,
+      "end_us": 238299748,
+      "status": 200,
+      "response_sha256": "4c50f52927f39d9d8e1dca0b050872a5671bfcc3fb0ddae74a87e459bee24ce0",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-Rut9TftoLBYhOR0ic5RuVxwNcP21yl0H",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 279,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 279,
+        "prompt_ms": 6825.179,
+        "prompt_per_token_ms": 24.46300716845878,
+        "prompt_per_second": 40.87804876619354,
+        "predicted_n": 134,
+        "predicted_ms": 18847.286,
+        "predicted_per_token_ms": 141.70891729323307,
+        "predicted_per_second": 7.056718935553905
+      }
+    },
+    {
+      "id": 10,
+      "stage": "fresh",
+      "key": "fresh:decision:llm",
+      "request_sha256": "1bed2e14c70fc31d42a6939a182f1ffa8f58e15210a0513f8004711bbde72f8b",
+      "user": "[commander] 拟定方案。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n只允许暂停灰度，版本回滚需要单独审批。",
+      "context_sha256": "d18970c802e99f49c3292061636f9fb4c502043c69eccc1c506ad18706634b84",
+      "start_us": 238316673,
+      "end_us": 265243217,
+      "status": 200,
+      "response_sha256": "1abfeb24db5b2f92280095488f2b0e5ede78a63253e66d9176452fb964c9e7e7",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-J21etIDCKgQ7rixsdwweTfRnJv7VeGve",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 409,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 409,
+        "prompt_ms": 9946.112,
+        "prompt_per_token_ms": 24.31812224938875,
+        "prompt_per_second": 41.12159605683105,
+        "predicted_n": 134,
+        "predicted_ms": 16977.036,
+        "predicted_per_token_ms": 127.64688721804511,
+        "predicted_per_second": 7.834111914470817
+      }
+    },
+    {
+      "id": 11,
+      "stage": "fresh",
+      "key": "fresh:verify:llm",
+      "request_sha256": "15173e420678f5d55c63395c93fe4f55ca5bb4aa1b6b525a4d15f05dbe4e1fcf",
+      "user": "[reviewer] 设计验证。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n要求连续观察 15 分钟，按版本对照延迟和错误率。",
+      "context_sha256": "459ff9f2b9778ad80ce7b27439986d8ddadae2836370b145050d3de6bd55f93e",
+      "start_us": 265254042,
+      "end_us": 295684583,
+      "status": 200,
+      "response_sha256": "c08e4949e075f4f16d41a09d08055f5e13b7a8f5829ea0a2a22a8553fbcf4be4",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-5tGrkdnGyy5FE8g3Wz13U3a6QYzps9y1",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 548,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 548,
+        "prompt_ms": 12416.677,
+        "prompt_per_token_ms": 22.658169708029195,
+        "prompt_per_second": 44.13419145879369,
+        "predicted_n": 134,
+        "predicted_ms": 18011.082,
+        "predicted_per_token_ms": 135.42166917293233,
+        "predicted_per_second": 7.384342595297718
+      }
+    },
+    {
+      "id": 12,
+      "stage": "fresh",
+      "key": "fresh:handoff:llm",
+      "request_sha256": "ab5c794f839fbf2d3df8216d5ef44dd54318d0a2c2fbb339bfadd9167649a9f4",
+      "user": "[writer] 交接摘要。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n接班人要知道当前决策、待确认项和下一步。",
+      "context_sha256": "a3cdceb5f6c8384fea2552b67463c508dc724e2b79b4af69f7389449d4ec4c15",
+      "start_us": 295705401,
+      "end_us": 335799824,
+      "status": 200,
+      "response_sha256": "d398b279b8d4e343e75c3ddcd0e0d8d11fa459cf340d9cc63eefa140b920ca15",
+      "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-zwmZZdJHrHqozQbBO6woAsP2hOOJRIG2",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 680,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 680,
+        "prompt_ms": 15740.588,
+        "prompt_per_token_ms": 23.147923529411763,
+        "prompt_per_second": 43.20041919653828,
+        "predicted_n": 134,
+        "predicted_ms": 24349.712,
+        "predicted_per_token_ms": 183.08054135338347,
+        "predicted_per_second": 5.462076923127468
+      }
+    },
+    {
+      "id": 13,
+      "stage": "hold",
+      "key": "hold-0:answer:llm",
+      "request_sha256": "c7006f0c58f1f367f930d8ae437d2b44eafdcd1a7454d7f99fa011e6ddaf108f",
+      "user": "[engineer] 请写一份支付网关高延迟的排查清单。按先后列出八项，每项各写检查动作和预期信号，约 280 字。\n\n工具证据\n",
+      "context_sha256": "d576b1f04f63c5ee8a0349a684a12b01e810fc17f4e327ae9372aa900952ade4",
+      "start_us": 336786131,
+      "end_us": 407881822,
+      "status": 200,
+      "response_sha256": "ada979c74c47a729755bdcf433d29bfac83c565bfa44f2b8d60bd876fa200099",
+      "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+      "output": "排查支付网关高延迟的清单如下：\n\n1. **检查网络连接**  \n   检查服务器与网关之间的网络连接是否稳定，使用ping命令测试延迟和丢包情况。  \n   预期信号：低延迟、无丢包。\n\n2. **检查服务器性能**  \n   监控服务器的CPU、内存和磁盘I/O使用情况，确保没有资源瓶颈。  \n   预期信号：CPU和内存使用率正常，磁盘I/O稳定。\n\n3. **检查网关配置**  \n   检查网关的配置文件，确保没有错误的设置，如超时时间过长。  \n   预期信号：配置文件无误，超时时间合理。\n\n4. **检查数据库连接**  \n   检查网关与数据库的连接是否正常，使用数据库监控工具检查响应时间。  \n   预期信号：数据库连接稳定，响应时间正常。\n\n5. **检查日志文件**  \n   查看网关和数据库的日志文件，寻找可能的错误或警告信息。  \n   预期信号：日志中无异常信息。\n\n6. **检查防火墙和安全组**  \n   确保防火墙和安全组没有阻止必要的网络流量。  \n   预期信号：防火墙和安全组配置正确，允许必要的流量。\n\n7. **检查第三方服务**  \n   如果网关依赖于第三方服务（如支付网关提供商），检查这些服务的状态。  \n   预期信号：第三方服务正常运行，无延迟。\n\n8. **压力测试**  \n   进行压力测试，模拟高负载情况，观察网关的响应时间。  \n   预期信号：网关在高负载下仍能保持正常响应时间。\n\n通过以上步骤，可以逐步排查支付网关高延迟的原因，并采取相应的措施进行优化。",
+      "response_id": "chatcmpl-to2iQ46qxwqsx8cIiZfXDT3uMSTDgASu",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 65,
+      "completion_tokens": 408,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 65,
+        "prompt_ms": 1568.854,
+        "prompt_per_token_ms": 24.136215384615387,
+        "prompt_per_second": 41.43151625326512,
+        "predicted_n": 408,
+        "predicted_ms": 69524.351,
+        "predicted_per_token_ms": 170.8215012285012,
+        "predicted_per_second": 5.85406399550569
+      }
+    },
+    {
+      "id": 14,
+      "stage": "hold",
+      "key": "hold-8:answer:llm",
+      "request_sha256": "8559cda0cefeff5ad664f2f03b32627691fab56415d27b905c16652aeb2c4573",
+      "user": "[engineer] 只用一句话解释数据库索引的作用。\n\n工具证据\n",
+      "context_sha256": "d576b1f04f63c5ee8a0349a684a12b01e810fc17f4e327ae9372aa900952ade4",
+      "start_us": 407950023,
+      "end_us": 414193989,
+      "status": 200,
+      "response_sha256": "e8e4436dc0a07bf451ebae2e92d009b0bd62da236f04bd97ebc10cfc2dc02f33",
+      "output_sha256": "d421fa4143253e7740ee8c3f4d4ab372677d0b9bff931178e807451ca720a4f9",
+      "output": "数据库索引的作用是加速数据检索，提高查询效率。",
+      "response_id": "chatcmpl-PfbsEfxpOkdPKB7zdTobdWsrkqSiYiJO",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 39,
+      "completion_tokens": 14,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 1469.637,
+        "prompt_per_token_ms": 37.683,
+        "prompt_per_second": 26.537165300002655,
+        "predicted_n": 14,
+        "predicted_ms": 4770.372,
+        "predicted_per_token_ms": 366.9516923076923,
+        "predicted_per_second": 2.725154348549757
+      }
+    },
+    {
+      "id": 15,
+      "stage": "hold",
+      "key": "hold-9:answer:llm",
+      "request_sha256": "ad3e122ef2866927e1b487fcdf90711f6d69070875e103986d175896c5c1192b",
+      "user": "[engineer] 一句话说明 DNS 缓存的用途。\n\n工具证据\n",
+      "context_sha256": "d576b1f04f63c5ee8a0349a684a12b01e810fc17f4e327ae9372aa900952ade4",
+      "start_us": 407951306,
+      "end_us": 416351665,
+      "status": 200,
+      "response_sha256": "a5a85ab16dbe4a41b699a883b3ba320e04d52657483920f230be079b46527d2c",
+      "output_sha256": "494ec8cdae2db20519d143eb586d4f59ac9510d3f39cc49f0bbcd1e4a1d08cfd",
+      "output": "DNS 缓存用于存储域名和对应 IP 地址的映射关系，以提高域名解析的速度。",
+      "response_id": "chatcmpl-Pn9yj1iZhDzuPQ8TX9OofXo5BQhi13U9",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 39,
+      "completion_tokens": 25,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 1626.38,
+        "prompt_per_token_ms": 41.702051282051286,
+        "prompt_per_second": 23.9796357554815,
+        "predicted_n": 25,
+        "predicted_ms": 5301.318,
+        "predicted_per_token_ms": 220.88825,
+        "predicted_per_second": 4.527176072063589
+      }
+    },
+    {
+      "id": 16,
+      "stage": "lend",
+      "key": "lend-0:answer:llm",
+      "request_sha256": "c7006f0c58f1f367f930d8ae437d2b44eafdcd1a7454d7f99fa011e6ddaf108f",
+      "user": "[engineer] 请写一份支付网关高延迟的排查清单。按先后列出八项，每项各写检查动作和预期信号，约 280 字。\n\n工具证据\n",
+      "context_sha256": "d576b1f04f63c5ee8a0349a684a12b01e810fc17f4e327ae9372aa900952ade4",
+      "start_us": 417590638,
+      "end_us": 495067246,
+      "status": 200,
+      "response_sha256": "58276cd5e0bf0c4fbd50abf2649339156390927bdb28e00758240e2117273685",
+      "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+      "output": "排查支付网关高延迟的清单如下：\n\n1. **检查网络连接**  \n   检查服务器与网关之间的网络连接是否稳定，使用ping命令测试延迟和丢包情况。  \n   预期信号：低延迟、无丢包。\n\n2. **检查服务器性能**  \n   监控服务器的CPU、内存和磁盘I/O使用情况，确保没有资源瓶颈。  \n   预期信号：CPU和内存使用率正常，磁盘I/O稳定。\n\n3. **检查网关配置**  \n   检查网关的配置文件，确保没有错误的设置，如超时时间过长。  \n   预期信号：配置文件无误，超时时间合理。\n\n4. **检查数据库连接**  \n   检查网关与数据库的连接是否正常，使用数据库监控工具检查响应时间。  \n   预期信号：数据库连接稳定，响应时间正常。\n\n5. **检查日志文件**  \n   查看网关和数据库的日志文件，寻找可能的错误或警告信息。  \n   预期信号：日志中无异常信息。\n\n6. **检查防火墙和安全组**  \n   确保防火墙和安全组没有阻止必要的网络流量。  \n   预期信号：防火墙和安全组配置正确，允许必要的流量。\n\n7. **检查第三方服务**  \n   如果网关依赖于第三方服务（如支付网关提供商），检查这些服务的状态。  \n   预期信号：第三方服务正常运行，无延迟。\n\n8. **压力测试**  \n   进行压力测试，模拟高负载情况，观察网关的响应时间。  \n   预期信号：网关在高负载下仍能保持正常响应时间。\n\n通过以上步骤，可以逐步排查支付网关高延迟的原因，并采取相应的措施进行优化。",
+      "response_id": "chatcmpl-j8ttF4AX6CgVvYkSnr6B0znkxKEdgoBt",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 65,
+      "completion_tokens": 408,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 65,
+        "prompt_ms": 2207.887,
+        "prompt_per_token_ms": 33.96749230769231,
+        "prompt_per_second": 29.439912459287996,
+        "predicted_n": 408,
+        "predicted_ms": 75265.29,
+        "predicted_per_token_ms": 184.92700245700243,
+        "predicted_per_second": 5.407539119293901
+      }
+    },
+    {
+      "id": 17,
+      "stage": "lend",
+      "key": "lend-8:answer:llm",
+      "request_sha256": "8559cda0cefeff5ad664f2f03b32627691fab56415d27b905c16652aeb2c4573",
+      "user": "[engineer] 只用一句话解释数据库索引的作用。\n\n工具证据\n",
+      "context_sha256": "d576b1f04f63c5ee8a0349a684a12b01e810fc17f4e327ae9372aa900952ade4",
+      "start_us": 417599104,
+      "end_us": 424156724,
+      "status": 200,
+      "response_sha256": "33c7f9889562bf78f64a981f3f2a2a5327feaa2e5b9156a45b694221ac7ac96b",
+      "output_sha256": "d2b32787abe4b0d3554243cf134b570eaceb9ee36a5feb7be4d102ab20f03f6b",
+      "output": "数据库索引的作用是提高数据检索速度。",
+      "response_id": "chatcmpl-KLJwlpLr0GPymLR13VzjY35pAi0qSVt8",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 39,
+      "completion_tokens": 11,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 1902.267,
+        "prompt_per_token_ms": 48.77607692307692,
+        "prompt_per_second": 20.501853840706904,
+        "predicted_n": 11,
+        "predicted_ms": 2452.37,
+        "predicted_per_token_ms": 245.237,
+        "predicted_per_second": 4.077688113946917
+      }
+    },
+    {
+      "id": 18,
+      "stage": "lend",
+      "key": "lend-9:answer:llm",
+      "request_sha256": "ad3e122ef2866927e1b487fcdf90711f6d69070875e103986d175896c5c1192b",
+      "user": "[engineer] 一句话说明 DNS 缓存的用途。\n\n工具证据\n",
+      "context_sha256": "d576b1f04f63c5ee8a0349a684a12b01e810fc17f4e327ae9372aa900952ade4",
+      "start_us": 424178075,
+      "end_us": 432309780,
+      "status": 200,
+      "response_sha256": "5406affe089419c6463236a61fbd4ab4fe28cf4c0e035ad0efd9d9e9cd81e462",
+      "output_sha256": "494ec8cdae2db20519d143eb586d4f59ac9510d3f39cc49f0bbcd1e4a1d08cfd",
+      "output": "DNS 缓存用于存储域名和对应 IP 地址的映射关系，以提高域名解析的速度。",
+      "response_id": "chatcmpl-Ulv7pjEGlZCo74PQQpQVDiaHGpnRsohS",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 39,
+      "completion_tokens": 25,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 39,
+        "prompt_ms": 1746.331,
+        "prompt_per_token_ms": 44.77771794871795,
+        "prompt_per_second": 22.33253604270897,
+        "predicted_n": 25,
+        "predicted_ms": 6237.251,
+        "predicted_per_token_ms": 259.88545833333336,
+        "predicted_per_second": 3.847848996296606
+      }
+    },
+    {
+      "id": 19,
+      "stage": "fork",
+      "key": "branch:decision:llm",
+      "request_sha256": "e54102cc644e01df9441fb12e29dcad7fc6b0208a03aa975e384e0be815f453a",
+      "user": "[commander] 变更审批已拒绝。保持当前灰度比例，仅做只读分版本观测。写出决策和理由。\n\n工具证据\n只允许暂停灰度，版本回滚需要单独审批。",
+      "context_sha256": "d18970c802e99f49c3292061636f9fb4c502043c69eccc1c506ad18706634b84",
+      "start_us": 496309407,
+      "end_us": 519755903,
+      "status": 200,
+      "response_sha256": "ff6d6e2a5ba7ab7ce9e557db3a4aa11aeac1b246228494a253ad7ce757c788b0",
+      "output_sha256": "a1ff349d11c5db3ee06a1f573d01f6bd74a24c63378512d2f7fccdcaf3463836",
+      "output": "决策：暂停灰度，保持当前灰度比例，仅做只读分版本观测。\n\n理由：变更审批已拒绝，需要进一步确认问题原因。暂停灰度可以避免潜在问题进一步扩散，同时进行只读分版本观测有助于更准确地定位问题。",
+      "response_id": "chatcmpl-UiCON6vuH3bBqflmJgxZWDgiVlVddGMA",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 412,
+      "completion_tokens": 58,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 412,
+        "prompt_ms": 13409.626,
+        "prompt_per_token_ms": 32.547635922330095,
+        "prompt_per_second": 30.72419767710151,
+        "predicted_n": 58,
+        "predicted_ms": 10033.158,
+        "predicted_per_token_ms": 176.02031578947367,
+        "predicted_per_second": 5.6811624017084155
+      }
+    },
+    {
+      "id": 20,
+      "stage": "fork",
+      "key": "branch:verify:llm",
+      "request_sha256": "1294d5365f68c11d583c7d3a2c60fc08d901472c93d20d99f44cab221c9f64e8",
+      "user": "[reviewer] 设计验证。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n要求连续观察 15 分钟，按版本对照延迟和错误率。",
+      "context_sha256": "6736d5849d8b9da7b9e822bdc5874a57c6d9a46778d7f73cd9016752daf9f6d0",
+      "start_us": 519779579,
+      "end_us": 558883467,
+      "status": 200,
+      "response_sha256": "b6b8b3cdddd4951ffc17f8f5879fe14f2bbce6fb533b237757021854231fb078",
+      "output_sha256": "5f60f2d2bce57960f4e185fa0b9544ece86397336def50cf73286f5ea6060ec8",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-CplO4xVwTGvHp6TJAyOAdUadLyWWg07Q",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 473,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 473,
+        "prompt_ms": 15108.952,
+        "prompt_per_token_ms": 31.942816067653276,
+        "prompt_per_second": 31.305943655125784,
+        "predicted_n": 134,
+        "predicted_ms": 23990.187,
+        "predicted_per_token_ms": 180.37734586466166,
+        "predicted_per_second": 5.54393344245295
+      }
+    },
+    {
+      "id": 21,
+      "stage": "fork",
+      "key": "branch:handoff:llm",
+      "request_sha256": "5dd5987f95424ec161972fa127e1dbc90bd3609350a510882a2db3b56f6a270b",
+      "user": "[writer] 交接摘要。结合本步证据和已有记录，写出判断、依据和仍未知的事实。\n\n工具证据\n接班人要知道当前决策、待确认项和下一步。",
+      "context_sha256": "1aa3c2f304169e20a98634dda6ef5615ae6fce1a0f6b0860d4cd13949a8fd6e7",
+      "start_us": 558905657,
+      "end_us": 599145475,
+      "status": 200,
+      "response_sha256": "3e0826bdb16d116dac46b192dcb0c57b98066df226655a408a74664bd2ddac67",
+      "output_sha256": "5f60f2d2bce57960f4e185fa0b9544ece86397336def50cf73286f5ea6060ec8",
+      "output": "判断：支付网关响应时间增加，可能影响整体交易体验。\n依据：P95 值从 180 ms 增至 820 ms，表明有部分请求响应时间显著延长。14:00 灰度发布 v18，14:08 首次报警，没有分版本错误率，提示可能是新版本引入的问题。上游未见限流，连接池等待 P95 为 460 ms。因果未确认。\n\n仍未知的事实：增加的响应时间是由于系统负载增加、网络问题还是支付网关本身的问题？",
+      "response_id": "chatcmpl-7BJVzjDuoyPTo5OBZ42g9sx8mHmJWHkV",
+      "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+      "finish": "stop",
+      "prompt_tokens": 605,
+      "completion_tokens": 134,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 605,
+        "prompt_ms": 17612.637,
+        "prompt_per_token_ms": 29.111796694214874,
+        "prompt_per_second": 34.350336068358196,
+        "predicted_n": 134,
+        "predicted_ms": 22622.337,
+        "predicted_per_token_ms": 170.09275939849624,
+        "predicted_per_second": 5.879145023787773
+      }
+    }
+  ],
+  "runs": {
+    "case": {
+      "head_hash": "42ff9cf10fb88a92ffae550f45cd3d9653731e58d096cae06f67a04575b5aedc",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 1,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 2,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 3,
+          "kind": "step.started",
+          "step": "observe"
+        },
+        {
+          "seq": 4,
+          "kind": "tool.started",
+          "step": "observe"
+        },
+        {
+          "seq": 5,
+          "kind": "tool.completed",
+          "step": "observe",
+          "hash": "1a3dfe6abe5c7a605210b7590417236772d1a5980776d79c8a9c1baae8e5ca6a",
+          "output_sha256": "4f881724e133369187be0568b687630349f3808b3698c7df2b346d3e974d6f98"
+        },
+        {
+          "seq": 6,
+          "kind": "llm.started",
+          "step": "observe"
+        },
+        {
+          "seq": 7,
+          "kind": "llm.completed",
+          "step": "observe",
+          "hash": "5fe313b205cec8f6de34639f6dd8b0658a804681b226c30fcebbfe54061e8841",
+          "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091",
+          "key": "case:observe:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 94,
+          "completion_tokens": 72
+        },
+        {
+          "seq": 8,
+          "kind": "commit.started",
+          "step": "observe"
+        },
+        {
+          "seq": 9,
+          "kind": "step.completed",
+          "step": "observe",
+          "hash": "be2a5161b291cc0c1489e0ea757daccbadbcaf045e1cf01822f4295708dbedf5",
+          "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091"
+        },
+        {
+          "seq": 10,
+          "kind": "step.started",
+          "step": "compare"
+        },
+        {
+          "seq": 11,
+          "kind": "tool.started",
+          "step": "compare"
+        },
+        {
+          "seq": 12,
+          "kind": "tool.completed",
+          "step": "compare",
+          "hash": "5bb44a20fa58d5fed83c0c483e48d17f07ce0f3c9a2088eb2a79559dd9d8951e",
+          "output_sha256": "f783f6ed7d50023ccf2c73717b56a87fda7c803d50124db7f7c064338b17d77b"
+        },
+        {
+          "seq": 13,
+          "kind": "llm.started",
+          "step": "compare"
+        },
+        {
+          "seq": 14,
+          "kind": "llm.completed",
+          "step": "compare",
+          "hash": "f1dc1ff25661e288fded9c695643547dc94e7af4198c0cc9394e19e83f4067dd",
+          "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a",
+          "key": "case:compare:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 174,
+          "completion_tokens": 110
+        },
+        {
+          "seq": 15,
+          "kind": "commit.started",
+          "step": "compare"
+        },
+        {
+          "seq": 16,
+          "kind": "step.completed",
+          "step": "compare",
+          "hash": "1bd716f7c043eac96a876d1b683ea3e3df593aaaf64dae4dcf51792f4e21cf36",
+          "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a"
+        },
+        {
+          "seq": 17,
+          "kind": "step.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 18,
+          "kind": "tool.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 19,
+          "kind": "tool.completed",
+          "step": "diagnose",
+          "hash": "e7dc01200a7a7077ed79204c8861530ed253943d80f616101138ddeafa045f99",
+          "output_sha256": "4bf3661e2fd12d2d21f314ec101df4e201b2bd5612f42cf684b52df8860d97c5"
+        },
+        {
+          "seq": 20,
+          "kind": "llm.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 21,
+          "kind": "llm.completed",
+          "step": "diagnose",
+          "hash": "97e599fd1583211d21b6be21bdfb9adfb3bf336bc89a340e24eeac9ba7dda9f7",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "case:diagnose:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 279,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 22,
+          "kind": "commit.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 23,
+          "kind": "step.completed",
+          "step": "diagnose",
+          "hash": "3757f6ca53aae09bd63a4b6bc097c5bbb3aeaae9de3484ecf027a473834314e0",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 24,
+          "kind": "step.started",
+          "step": "decision"
+        },
+        {
+          "seq": 25,
+          "kind": "tool.started",
+          "step": "decision"
+        },
+        {
+          "seq": 26,
+          "kind": "tool.completed",
+          "step": "decision",
+          "hash": "7dd95d54faa5460d3eff799a8ed7fe1a8dc7c468bd3e777d5774a1937daebf48",
+          "output_sha256": "2bd28ee9368b9684fecf0d091c78c1dc4a8f0fb4af8d1ed8d2105b18b7889287"
+        },
+        {
+          "seq": 27,
+          "kind": "run.recovered",
+          "step": null,
+          "completed": [
+            "compare",
+            "diagnose",
+            "observe"
+          ],
+          "replay_tokens": 863,
+          "reused_llm": 3,
+          "reused_tools": 4
+        },
+        {
+          "seq": 28,
+          "kind": "step.resumed",
+          "step": "decision",
+          "reuse_llm": false,
+          "reuse_tool": true
+        },
+        {
+          "seq": 29,
+          "kind": "llm.started",
+          "step": "decision"
+        },
+        {
+          "seq": 30,
+          "kind": "llm.completed",
+          "step": "decision",
+          "hash": "5ce7e2f6b4d0da62969eb7b98c2583444e33cb52ecda1d99047cf5f3d9e875a8",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "case:decision:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 409,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 31,
+          "kind": "commit.started",
+          "step": "decision"
+        },
+        {
+          "seq": 32,
+          "kind": "step.completed",
+          "step": "decision",
+          "hash": "5f693b9cbbcc92da7d0af5547030bc3c53c27a085ed15e4df2d53f3617899385",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 33,
+          "kind": "step.started",
+          "step": "verify"
+        },
+        {
+          "seq": 34,
+          "kind": "tool.started",
+          "step": "verify"
+        },
+        {
+          "seq": 35,
+          "kind": "tool.completed",
+          "step": "verify",
+          "hash": "43e403c3bdae9a06b2d2eaecc991941fb35182d599a2418ce56beb11119a55c0",
+          "output_sha256": "17e1a804a740d6bb541be6ab073af3286f519e5a8a9dead286a047c704be9819"
+        },
+        {
+          "seq": 36,
+          "kind": "llm.started",
+          "step": "verify"
+        },
+        {
+          "seq": 37,
+          "kind": "llm.completed",
+          "step": "verify",
+          "hash": "1afceb280be8106bd8af9f4b476e90c4bb76fb8fe37afffa71f0702b3c5ee2ef",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "case:verify:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 548,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 38,
+          "kind": "commit.started",
+          "step": "verify"
+        },
+        {
+          "seq": 39,
+          "kind": "step.completed",
+          "step": "verify",
+          "hash": "9d74a230f2eb37338d4973e1649b9943b2f385fc3f5e40ed52affaf612a1c815",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 40,
+          "kind": "step.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 41,
+          "kind": "tool.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 42,
+          "kind": "tool.completed",
+          "step": "handoff",
+          "hash": "77d5e295099286595d986fb5ef74c3d0e87a6da6717e57764fe07d6027396df0",
+          "output_sha256": "c2e929c5c2551dccd91db8e63a61b4e52cd0a47212f7c5d83e1b40637e7532ea"
+        },
+        {
+          "seq": 43,
+          "kind": "llm.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 44,
+          "kind": "llm.completed",
+          "step": "handoff",
+          "hash": "1851f452d4df6e9e10c812eb49ce7b161203fba2ea11f591b530ba4377c7c3dd",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "case:handoff:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 680,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 45,
+          "kind": "commit.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 46,
+          "kind": "step.completed",
+          "step": "handoff",
+          "hash": "da08bd11245ddabff141927e24961addd16b1b4d3ef215c17492aef983b3a89a",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 47,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "fresh": {
+      "head_hash": "a85ffed209ca471674883bc705aa1809081073f56ffe153fa39dd97f85ec7721",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 48,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 49,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 50,
+          "kind": "step.started",
+          "step": "observe"
+        },
+        {
+          "seq": 51,
+          "kind": "tool.started",
+          "step": "observe"
+        },
+        {
+          "seq": 52,
+          "kind": "tool.completed",
+          "step": "observe",
+          "hash": "bd80f14381de24d34d47647083d8f20911ec47a470a20e9b048f13f73b64ec84",
+          "output_sha256": "4f881724e133369187be0568b687630349f3808b3698c7df2b346d3e974d6f98"
+        },
+        {
+          "seq": 53,
+          "kind": "llm.started",
+          "step": "observe"
+        },
+        {
+          "seq": 54,
+          "kind": "llm.completed",
+          "step": "observe",
+          "hash": "88c32ff5aadf028267fa2275fa0dd50c0c4df14f3ae619679be006dc9b972691",
+          "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091",
+          "key": "fresh:observe:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 94,
+          "completion_tokens": 72
+        },
+        {
+          "seq": 55,
+          "kind": "commit.started",
+          "step": "observe"
+        },
+        {
+          "seq": 56,
+          "kind": "step.completed",
+          "step": "observe",
+          "hash": "402a2cad2f80e199dd4c545e315c6c2c4f59d8540be1ee95718c68772dfbd40c",
+          "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091"
+        },
+        {
+          "seq": 57,
+          "kind": "step.started",
+          "step": "compare"
+        },
+        {
+          "seq": 58,
+          "kind": "tool.started",
+          "step": "compare"
+        },
+        {
+          "seq": 59,
+          "kind": "tool.completed",
+          "step": "compare",
+          "hash": "ee6975261ca97a9036a582a67b45444ccc6f2c719ad5c5b28251f0f0a17517f5",
+          "output_sha256": "f783f6ed7d50023ccf2c73717b56a87fda7c803d50124db7f7c064338b17d77b"
+        },
+        {
+          "seq": 60,
+          "kind": "llm.started",
+          "step": "compare"
+        },
+        {
+          "seq": 61,
+          "kind": "llm.completed",
+          "step": "compare",
+          "hash": "62c1547167be158fd711bba21221c7e7733803c905dcecd54e327e21b9cb5701",
+          "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a",
+          "key": "fresh:compare:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 174,
+          "completion_tokens": 110
+        },
+        {
+          "seq": 62,
+          "kind": "commit.started",
+          "step": "compare"
+        },
+        {
+          "seq": 63,
+          "kind": "step.completed",
+          "step": "compare",
+          "hash": "17169c7967428adb76145f5b5485741d227fcf9449bf3d218bbe75ed6806a113",
+          "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a"
+        },
+        {
+          "seq": 64,
+          "kind": "step.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 65,
+          "kind": "tool.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 66,
+          "kind": "tool.completed",
+          "step": "diagnose",
+          "hash": "a9d05f8a4ea40a9b522471a68a59940bd5f02a879b8765fe9e64a25fb289736b",
+          "output_sha256": "4bf3661e2fd12d2d21f314ec101df4e201b2bd5612f42cf684b52df8860d97c5"
+        },
+        {
+          "seq": 67,
+          "kind": "llm.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 68,
+          "kind": "llm.completed",
+          "step": "diagnose",
+          "hash": "29240cbd0babfdc36f6126eec2c83b9d02ca8c665b7fad74443816a49b18517b",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "fresh:diagnose:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 279,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 69,
+          "kind": "commit.started",
+          "step": "diagnose"
+        },
+        {
+          "seq": 70,
+          "kind": "step.completed",
+          "step": "diagnose",
+          "hash": "e208d7cc460a1839d80620fd0ed17f972d9e8465b18eea6ee2987aa416f58408",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 71,
+          "kind": "step.started",
+          "step": "decision"
+        },
+        {
+          "seq": 72,
+          "kind": "tool.started",
+          "step": "decision"
+        },
+        {
+          "seq": 73,
+          "kind": "tool.completed",
+          "step": "decision",
+          "hash": "e7ce9401905f99a9a44ed62038bbcd9487739adf3cf51769b6d04a8f7ae77a5e",
+          "output_sha256": "2bd28ee9368b9684fecf0d091c78c1dc4a8f0fb4af8d1ed8d2105b18b7889287"
+        },
+        {
+          "seq": 74,
+          "kind": "llm.started",
+          "step": "decision"
+        },
+        {
+          "seq": 75,
+          "kind": "llm.completed",
+          "step": "decision",
+          "hash": "9087dfd5ba40b4631a6efa17e4865352604a3cb237ffdef25352b05b0df7a96b",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "fresh:decision:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 409,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 76,
+          "kind": "commit.started",
+          "step": "decision"
+        },
+        {
+          "seq": 77,
+          "kind": "step.completed",
+          "step": "decision",
+          "hash": "ff13236ef0a69ab2ab31d131449a9dd912b46eb3a6f6c1a81026c149697193eb",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 78,
+          "kind": "step.started",
+          "step": "verify"
+        },
+        {
+          "seq": 79,
+          "kind": "tool.started",
+          "step": "verify"
+        },
+        {
+          "seq": 80,
+          "kind": "tool.completed",
+          "step": "verify",
+          "hash": "c001af35ad0aef47e45f9c4d907010b21ddbc09f6dcbdcecd8c4c08a65b88a21",
+          "output_sha256": "17e1a804a740d6bb541be6ab073af3286f519e5a8a9dead286a047c704be9819"
+        },
+        {
+          "seq": 81,
+          "kind": "llm.started",
+          "step": "verify"
+        },
+        {
+          "seq": 82,
+          "kind": "llm.completed",
+          "step": "verify",
+          "hash": "07ab333cbdbc59e12a56ef95477a11485b7fef0add0f17e5d0acb1a038d81f89",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "fresh:verify:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 548,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 83,
+          "kind": "commit.started",
+          "step": "verify"
+        },
+        {
+          "seq": 84,
+          "kind": "step.completed",
+          "step": "verify",
+          "hash": "4dee4e57bd382cf18432d8180605c5d655e8b527efbc6313646b4a785bc18c08",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 85,
+          "kind": "step.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 86,
+          "kind": "tool.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 87,
+          "kind": "tool.completed",
+          "step": "handoff",
+          "hash": "c2c544ce3199f55a87072adae61ce3fad07ed67f9cf74592293d3db4cdf27921",
+          "output_sha256": "c2e929c5c2551dccd91db8e63a61b4e52cd0a47212f7c5d83e1b40637e7532ea"
+        },
+        {
+          "seq": 88,
+          "kind": "llm.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 89,
+          "kind": "llm.completed",
+          "step": "handoff",
+          "hash": "22594e6a07330a50f19deae1dd1651fc48e654774f1b5a2a3f707fd79124f351",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "key": "fresh:handoff:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 680,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 90,
+          "kind": "commit.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 91,
+          "kind": "step.completed",
+          "step": "handoff",
+          "hash": "cd14387537215527ff9689f559b06d4a72fe0f1a4aea54c513fda677e7a5946b",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370"
+        },
+        {
+          "seq": 92,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "branch": {
+      "head_hash": "910a30169960e1a84c12213e8945f390135112aff50a6d5e5c94d0eb4d7ce0e2",
+      "parent_id": "case",
+      "fork_step": "decision",
+      "fork_seq": 24,
+      "events": [
+        {
+          "seq": 291,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 292,
+          "kind": "step.inherited",
+          "step": "compare",
+          "hash": "d8a36adf1d471d9c7829402f132d6ffff9a9b40072c9f37aadc44ed73b642216",
+          "output_sha256": "1b6038eeed5a2959a6067d133bce25373ce76264daa84cdd24162b6e79f2826a",
+          "source_seq": 16,
+          "inherited_from": "case"
+        },
+        {
+          "seq": 293,
+          "kind": "step.inherited",
+          "step": "diagnose",
+          "hash": "e4081e3c412bc24fef78fcf306734c4bfd5566553ad851163a63bb3e0b561f69",
+          "output_sha256": "40ecd2d15e5c9a4f79a6945f58c77062cdb8982751a78b004aa2d1f061978370",
+          "source_seq": 23,
+          "inherited_from": "case"
+        },
+        {
+          "seq": 294,
+          "kind": "step.inherited",
+          "step": "observe",
+          "hash": "1d1a832277a694d7c457c1804523be483e947e3426a5cda08e0465030acef795",
+          "output_sha256": "bfd25d9ea1fada08ca6d88eabaff3b3a467bc1330b829f9df1dd9b34276c8091",
+          "source_seq": 9,
+          "inherited_from": "case"
+        },
+        {
+          "seq": 295,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 296,
+          "kind": "step.started",
+          "step": "decision"
+        },
+        {
+          "seq": 297,
+          "kind": "tool.started",
+          "step": "decision"
+        },
+        {
+          "seq": 298,
+          "kind": "tool.completed",
+          "step": "decision",
+          "hash": "5904c24a9ae520fe9a6082402e227013175dfff91216fa85095824c7d0426230",
+          "output_sha256": "2bd28ee9368b9684fecf0d091c78c1dc4a8f0fb4af8d1ed8d2105b18b7889287"
+        },
+        {
+          "seq": 299,
+          "kind": "llm.started",
+          "step": "decision"
+        },
+        {
+          "seq": 300,
+          "kind": "llm.completed",
+          "step": "decision",
+          "hash": "9b0fbdb2ccc90b066e8427dc711378ef555b9ce54685de8588d0a16030095c0d",
+          "output_sha256": "a1ff349d11c5db3ee06a1f573d01f6bd74a24c63378512d2f7fccdcaf3463836",
+          "key": "branch:decision:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 412,
+          "completion_tokens": 58
+        },
+        {
+          "seq": 301,
+          "kind": "commit.started",
+          "step": "decision"
+        },
+        {
+          "seq": 302,
+          "kind": "step.completed",
+          "step": "decision",
+          "hash": "9e8462cb8088bf19902bea65e27e92c7868cc1e4547948ad2c22c158add6a8d8",
+          "output_sha256": "a1ff349d11c5db3ee06a1f573d01f6bd74a24c63378512d2f7fccdcaf3463836"
+        },
+        {
+          "seq": 303,
+          "kind": "step.started",
+          "step": "verify"
+        },
+        {
+          "seq": 304,
+          "kind": "tool.started",
+          "step": "verify"
+        },
+        {
+          "seq": 305,
+          "kind": "tool.completed",
+          "step": "verify",
+          "hash": "bc4ba041964f243e4911b04e137ac4c53d9e7d32a337904d8df2770e6a1d4011",
+          "output_sha256": "17e1a804a740d6bb541be6ab073af3286f519e5a8a9dead286a047c704be9819"
+        },
+        {
+          "seq": 306,
+          "kind": "llm.started",
+          "step": "verify"
+        },
+        {
+          "seq": 307,
+          "kind": "llm.completed",
+          "step": "verify",
+          "hash": "011e9934cc445fb96e0b8caf71049da62aba2138941f30d28bd34a3dac014383",
+          "output_sha256": "5f60f2d2bce57960f4e185fa0b9544ece86397336def50cf73286f5ea6060ec8",
+          "key": "branch:verify:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 473,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 308,
+          "kind": "commit.started",
+          "step": "verify"
+        },
+        {
+          "seq": 309,
+          "kind": "step.completed",
+          "step": "verify",
+          "hash": "4c6edf9095484566cc2d9795321b7b6aee77756a37c8a7ae8f535b95af28c286",
+          "output_sha256": "5f60f2d2bce57960f4e185fa0b9544ece86397336def50cf73286f5ea6060ec8"
+        },
+        {
+          "seq": 310,
+          "kind": "step.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 311,
+          "kind": "tool.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 312,
+          "kind": "tool.completed",
+          "step": "handoff",
+          "hash": "dc1f725e44fd218cf7bba4c8e2f2daf7b6c6352525d04cc61b6ffda09f4c5a72",
+          "output_sha256": "c2e929c5c2551dccd91db8e63a61b4e52cd0a47212f7c5d83e1b40637e7532ea"
+        },
+        {
+          "seq": 313,
+          "kind": "llm.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 314,
+          "kind": "llm.completed",
+          "step": "handoff",
+          "hash": "9694791e5162ab2ae63864fec1132292eca7dee53e02b6d5b7391b71369f610c",
+          "output_sha256": "5f60f2d2bce57960f4e185fa0b9544ece86397336def50cf73286f5ea6060ec8",
+          "key": "branch:handoff:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 605,
+          "completion_tokens": 134
+        },
+        {
+          "seq": 315,
+          "kind": "commit.started",
+          "step": "handoff"
+        },
+        {
+          "seq": 316,
+          "kind": "step.completed",
+          "step": "handoff",
+          "hash": "33a294ca5c55074eb46920f08a3fc9fcdc91fc1ba7b399c70faa5e752e1fe531",
+          "output_sha256": "5f60f2d2bce57960f4e185fa0b9544ece86397336def50cf73286f5ea6060ec8"
+        },
+        {
+          "seq": 317,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-0": {
+      "head_hash": "d51dfa053db67815aedebd0f775815e258504906152c51e07518fbaf437010fe",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 93,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 94,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 113,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 114,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 117,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "174ff9892e729341a01e538077f3c2424f24c676c49729c1b08c774462da1ef8",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-0:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 65,
+          "completion_tokens": 408
+        },
+        {
+          "seq": 118,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 119,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 120,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "90df5ee9aa649fba0fd8f283020d67bf4958b25322aa05ff5dd03ee61ddaa131",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 124,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-1": {
+      "head_hash": "91ccbb6e1f690bff91521872cc9f291a97ca2a3e682492272b2ce598125012dc",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 95,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 96,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 115,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 116,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 121,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 122,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 123,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "3eaac6d427e7fcfae2b4361a166bef6bd8343a374e9f3e421580f6bd5ba4fa8a",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-1:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 125,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 126,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 127,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "87d27a5fdd71aa9d8892890729e7d3a06885571660c00ab51a0e97b527b4555c",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 135,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-2": {
+      "head_hash": "b72a4e6000690154845f9c6660308fe2479b697e99d065e35578fb0f62d3ef57",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 97,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 98,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 128,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 129,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 130,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 131,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "f5581ead30205b1ff74376f62e1e8a5839cc21f296ae328c0d395997cee3a644",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-2:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": false,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 132,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 133,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 134,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "6f11141c0bfae02121746afbb321bcf54138561924aa2a9bb58f0b09c04d17cf",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 140,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-3": {
+      "head_hash": "06e66d8b5d77e44d8a63ccd7729978c9102b4fbd962fa01bc22ace4f1500fe27",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 99,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 100,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 136,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 137,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 138,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 139,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "5a4bd56a7fd0f521e7866b316097b935686a1fbe4c011561d1e4764dc7e52512",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-3:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": false,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 141,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 142,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 143,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "b5bcf4aaa366c46e1e28eab55fa650059f9723af3db7093981fcad3005e3f658",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 151,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-4": {
+      "head_hash": "b7c402f2661a58c985c8be4a18f3cc49ef4262c80217c4e5212fdc64d739598a",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 101,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 102,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 144,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 145,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 146,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 147,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "4ec64028591cb19189c0654facc21caae0c870e189b108725e215919869a5c89",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-4:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": false,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 148,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 149,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 150,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "a0e374a646993af1a0b9aca1eb43cfdeeeac202ff78b26e1479d30e196b3c7b8",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 156,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-5": {
+      "head_hash": "90df8e4c1b4f924e37adb02cd14e902d338a1deb061cb8ae2396578f8f791df6",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 103,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 104,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 152,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 153,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 154,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 155,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "a7857ce389e0877e0402767e8071ae6c1a416fc44572a88ec89af5f4196f3a7f",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-5:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": false,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 157,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 158,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 159,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "00811659a765db855d98de5ccc7ad7fc4cced88a6196db637e65895d1f2d1c39",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 167,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-6": {
+      "head_hash": "63f7ad1c2c72749fb4752183e1fbc7a7edb8b589c00ee7187e19a9dce3f77366",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 105,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 106,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 160,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 161,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 162,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 163,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "75b38cc3e88870331035cd811caba62affe65bb21d934e6d64e2574092087d27",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-6:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": false,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 164,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 165,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 166,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "5647818abe66ca8c97c3673d19dcc983cdb14da4c823b12db84a58abc4e7e6b7",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 172,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-7": {
+      "head_hash": "b8380a4dc3fa2dfec54654f5567e1268fee568f3a37e95b5351028a3fe2afd2e",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 107,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 108,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 168,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 169,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 170,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 171,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "2c04445e74da49fc4d11ace40e617a4795a02fa15c96ab9a3ef79b7dd951dfaf",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "hold-7:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": false,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 173,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 174,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 175,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "3528272b1e40f6515e2f4e0131b8922488be23fd82d1457010ab5d8a03c9f9ab",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 178,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-8": {
+      "head_hash": "a2f83e7f78a31bf152d70e4b0877e3ef0afaf2f5e1e86d4f614e02e1694ec4f1",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 109,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 110,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 176,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 177,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 181,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "24311f53bf30cedddcef0c6df4b426ef53874639843a9bcfb6d3bc82c2db7847",
+          "output_sha256": "d421fa4143253e7740ee8c3f4d4ab372677d0b9bff931178e807451ca720a4f9",
+          "key": "hold-8:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 39,
+          "completion_tokens": 14
+        },
+        {
+          "seq": 182,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 183,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "44aafbd8402b81a43485d3d6a295005054d4a2981e7f0e4338d5b77734545891",
+          "output_sha256": "d421fa4143253e7740ee8c3f4d4ab372677d0b9bff931178e807451ca720a4f9"
+        },
+        {
+          "seq": 184,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "hold-9": {
+      "head_hash": "8e97a0d9d442e460a0323454e35fd9cf9e077ac669071f9e922bae5337d020da",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 111,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 112,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 179,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 180,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 185,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "edeabb5cadc206f000b2f7bd59802c9e997a5c1dde7a3f0d35373b4628c4800b",
+          "output_sha256": "494ec8cdae2db20519d143eb586d4f59ac9510d3f39cc49f0bbcd1e4a1d08cfd",
+          "key": "hold-9:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 39,
+          "completion_tokens": 25
+        },
+        {
+          "seq": 186,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 187,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "7e0e8d006ae545a0fb107c66b3a7da9466b857fa541c60efd7459d5464ee4fe6",
+          "output_sha256": "494ec8cdae2db20519d143eb586d4f59ac9510d3f39cc49f0bbcd1e4a1d08cfd"
+        },
+        {
+          "seq": 188,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-0": {
+      "head_hash": "f7f9737568d1d868c3d8f92ff175e3622d6af32392dad157e5ff6214139ae6c6",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 189,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 190,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 209,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 210,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 237,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "6c8a487329e790c6d547a8194b824b7cdc9890fd1c390e837010719a7945ee25",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-0:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 65,
+          "completion_tokens": 408
+        },
+        {
+          "seq": 238,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 239,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 240,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "7d2feee1fcf1016d9a33fc8b4d57aef93cc7fc89dd4b229a3c002acebbae657b",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 247,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-1": {
+      "head_hash": "a316e7f54fdb172bbca1d343983e30c715c045117c998b4a9586d30b8f145fdb",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 191,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 192,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 211,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 212,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 241,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 242,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 243,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "97b9f1afb5aadfea1da805ec3a41298ea629174c8c8a55fee4caede4c0aa19bf",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-1:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 248,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 249,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 250,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "4a7337b96439f2ba2da763396d434454ff48193d82104995c8b678099cec716f",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 254,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-2": {
+      "head_hash": "af0a7fdfbebea9705048334fb8b0d67d3403f00c9ee8365ef6c4c7b06dca3c99",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 193,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 194,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 213,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 214,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 244,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 245,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 246,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "dc58ac5624fb6c335f14f72b295a46b54f0d4cd3e9551ce9fc9f4484dcc66068",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-2:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 251,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 252,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 253,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "b94a5037639596ab74594ecb7eb7af15cde52cc834e144a2cb1dada5f0f67f6d",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 258,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-3": {
+      "head_hash": "08cf94e0a1ebd155c256669aa68957d4b89b2a165393d77a8d7240ccd2840fcc",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 195,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 196,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 215,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 216,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 255,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 256,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 257,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "3753d769ae6b8765c0b6ab4856ffb1f925f293c83f855e05bcc4bfb6871936d7",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-3:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 262,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 263,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 264,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "dc4e64b1ed9cdc974f046bb980d3348e475914683dd860ef53008f1555f699a1",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 268,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-4": {
+      "head_hash": "7778fb61b84bd2b157fd09d2a03f79322ba8dc4ca33a4f087361bacd4acfccf2",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 197,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 198,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 217,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 218,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 259,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 260,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 261,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "9575e970c77570fb90c481513f77d23e59a1f609e09e8245443c3de8cf172a90",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-4:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 265,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 266,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 267,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "1593b40a24684fc1ab0b6578cf5026b6b9d470d95d3825ccbe27c050e43941fa",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 272,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-5": {
+      "head_hash": "2633af62bec1ebdf325e0aed85085c622adf946e4e9d57aeba8367f3f2c062d6",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 199,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 200,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 219,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 220,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 269,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 270,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 271,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "681f306351f43c64d5f908bbb9d36632bf92bec21c93f35a04d3fc889d43c484",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-5:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 276,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 277,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 278,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "b533495d821939942272b2f43610234720957fba430b47ebc903ad2ce0639a25",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 282,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-6": {
+      "head_hash": "0bf09df1ae618b8e3d4d155a0508166dd7b408176682194b5bb69720fffdba57",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 201,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 202,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 221,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 222,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 273,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 274,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 275,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "e35a9b3ff88a55fb42dccc20db199761aab27d890474eb3e92ae0ef398bdba3f",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-6:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 279,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 280,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 281,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "fdb59f1a536864bf38e9ac93b6b0bfeef17d75819dbafab08401864df3ff863d",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 286,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-7": {
+      "head_hash": "bf70c18414e750bb1a8287d19ac81b9ec150cdff397ba23b770672bdb8512838",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 203,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 204,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 223,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 224,
+          "kind": "cache.wait",
+          "step": "answer"
+        },
+        {
+          "seq": 283,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 284,
+          "kind": "cache.hit",
+          "step": "answer"
+        },
+        {
+          "seq": 285,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "ec19dde0f8bc974000a2572bf1f32c97728f9bd0378c6f424200095da0a2fc27",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36",
+          "key": "lend-7:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": true,
+          "coalesced": true,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        },
+        {
+          "seq": 287,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 288,
+          "kind": "memory.swap_out",
+          "step": "answer"
+        },
+        {
+          "seq": 289,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "26a1547de7c978f9930536c23c9795f84809eee804a4d168b3b29c2cbe903733",
+          "output_sha256": "b50d6ba67ec499e21ed77cc521ea67b312f359a39e0729211ab0828be6e54f36"
+        },
+        {
+          "seq": 290,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-8": {
+      "head_hash": "641f8e58a1bb0277418be5a3f2686ba85f162c9852d417be19124c7a1767814d",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 205,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 206,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 225,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 226,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 227,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "6b4c3af11224268575cb4f128ce36aaa5ec99954fd28723a0c0d738d3446ee89",
+          "output_sha256": "d2b32787abe4b0d3554243cf134b570eaceb9ee36a5feb7be4d102ab20f03f6b",
+          "key": "lend-8:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 39,
+          "completion_tokens": 11
+        },
+        {
+          "seq": 228,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 229,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "648f122fa1ec12917c1ab2eb9ceb0ef30b49f7b9362f0b1e66d73b67154ca80b",
+          "output_sha256": "d2b32787abe4b0d3554243cf134b570eaceb9ee36a5feb7be4d102ab20f03f6b"
+        },
+        {
+          "seq": 230,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    },
+    "lend-9": {
+      "head_hash": "1941091db65cf936843a8ac50ccac0a7fd9785f0769394ea81054f4bf7d7df86",
+      "parent_id": null,
+      "fork_step": null,
+      "fork_seq": null,
+      "events": [
+        {
+          "seq": 207,
+          "kind": "run.created",
+          "step": null
+        },
+        {
+          "seq": 208,
+          "kind": "run.started",
+          "step": null
+        },
+        {
+          "seq": 231,
+          "kind": "step.started",
+          "step": "answer"
+        },
+        {
+          "seq": 232,
+          "kind": "llm.started",
+          "step": "answer"
+        },
+        {
+          "seq": 233,
+          "kind": "llm.completed",
+          "step": "answer",
+          "hash": "4508f7e1596828e2a39424dafd1b4dd34722fb3bd9d131e45c0f21b74a87f26f",
+          "output_sha256": "494ec8cdae2db20519d143eb586d4f59ac9510d3f39cc49f0bbcd1e4a1d08cfd",
+          "key": "lend-9:answer:llm",
+          "model": "qwen2.5-coder-7b-instruct-q4_k_m",
+          "cached": false,
+          "coalesced": false,
+          "prompt_tokens": 39,
+          "completion_tokens": 25
+        },
+        {
+          "seq": 234,
+          "kind": "commit.started",
+          "step": "answer"
+        },
+        {
+          "seq": 235,
+          "kind": "step.completed",
+          "step": "answer",
+          "hash": "0fc14a5dde8057926d36221e6e2b7b8dd22fc87d395b1ed4ac803e1f025af878",
+          "output_sha256": "494ec8cdae2db20519d143eb586d4f59ac9510d3f39cc49f0bbcd1e4a1d08cfd"
+        },
+        {
+          "seq": 236,
+          "kind": "run.completed",
+          "step": null
+        }
+      ]
+    }
+  },
+  "integrity": {
+    "parent_before_fork": "42ff9cf10fb88a92ffae550f45cd3d9653731e58d096cae06f67a04575b5aedc",
+    "sqlite": "ok",
+    "foreign_key_errors": 0,
+    "replays": 23
+  },
+  "summary": {
+    "recovery": {
+      "prefix_http_s": 58.842533,
+      "prefix_engine_s": 58.832337,
+      "prompt_tokens": 547,
+      "completion_tokens": 316,
+      "duplicate_prefix_requests": 0,
+      "fresh_wall_s": 158.444982,
+      "resume_wall_s": 117.571716,
+      "restart_saved_s": 40.873266,
+      "matched_control_requests": 6
+    },
+    "hold": {
+      "shared_http": 1,
+      "total_http": 3,
+      "coalesced": 1,
+      "slot_yields": 0,
+      "peak_running": 2,
+      "independent_finished_first": 0,
+      "timeline": [
+        {
+          "start_s": 0.0,
+          "end_s": 71.095691
+        },
+        {
+          "start_s": 71.163892,
+          "end_s": 77.407858
+        },
+        {
+          "start_s": 71.165175,
+          "end_s": 79.565534
+        }
+      ]
+    },
+    "lend": {
+      "shared_http": 1,
+      "total_http": 3,
+      "coalesced": 7,
+      "slot_yields": 7,
+      "peak_running": 2,
+      "independent_finished_first": 2,
+      "timeline": [
+        {
+          "start_s": 0.0,
+          "end_s": 77.476608
+        },
+        {
+          "start_s": 0.008466,
+          "end_s": 6.566086
+        },
+        {
+          "start_s": 6.587437,
+          "end_s": 14.719142
+        }
+      ]
+    },
+    "fork": {
+      "inherited": [
+        "observe",
+        "compare",
+        "diagnose"
+      ],
+      "rerun": [
+        "decision",
+        "verify",
+        "handoff"
+      ],
+      "http": 3,
+      "cut_seq": 24
+    }
+  }
+}

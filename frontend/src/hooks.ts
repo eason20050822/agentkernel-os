@@ -11,6 +11,7 @@ function routeFromHash() {
   const search = new URLSearchParams(query)
   return {
     view,
+    evidence: view === 'chaos' && search.get('evidence') === '7b',
     run: search.get('run') ?? '',
     step: search.get('step') ?? '',
     seq: Number(search.get('seq')),
@@ -34,7 +35,7 @@ export function useRoute() {
   }, [])
   useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [route.view, route.run])
+  }, [route.view, route.run, route.evidence])
   return route
 }
 

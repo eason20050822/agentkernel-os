@@ -443,11 +443,18 @@ ORDER BY seq_id LIMIT 128;
 | 操作 | 实际执行路径 | 能验证什么 |
 | --- | --- | --- |
 | 静态总览、追踪与预设分支 | [record()](../scripts/export_demo.py) 跑 Python 模拟器，导出 15 次运行和 3 条预设分支 | 录制时发生的事件、费用与分支结果 |
+| 真实 7B 强杀续传实证 | [RealRecovery.tsx](../frontend/src/views/RealRecovery.tsx) 直接读取[独立归档](../backend/chaos/real_llm_recovery.json) | 一轮本机 Qwen 实验的 21 次推理、父进程强杀、代理计数及分叉。静态站和单文件都能导出，切换滑块不会重跑模型 |
 | 静态模式修改分支参数 | 若与预设完全一致就加载录制，否则走 [projectFork()](../frontend/src/sim/fork.ts) | 假定父请求缓存已热，略去随机故障和后台排队。预览无有效事件哈希，不写入 SQLite |
 | 版本与调度对照 | [publish_comparisons.py](../scripts/publish_comparisons.py) 核对逐任务存档并生成 [tuning.json](../frontend/src/data/tuning.json) | 版本对照、调优批次和独立复测使用各自的种子与分母，不随滑块变化 |
 | 静态混沌实验室 | 初始加载已发布的基准摘要，调整参数并运行后调用 [simulateChaos()](../frontend/src/sim/chaos.ts) | 基于估算用量、分页与延迟的浏览器推演，不能据此推断本机 WAL 性能 |
 | 本机新建运行或分支 | `POST /api/runs` 或 `POST /api/runs/{id}/fork` | Python 调度、数据库提交、回放和 SSE。是否调用外部模型取决于 Provider 配置 |
 | 本机启动压测 | [Supervisor._benchmark()](../backend/supervisor.py) 在独立线程使用新的事件循环、数据库和模拟器 | 重新测量三组执行器，不会使用交互运行的模型密钥，也不会写入交互运行历史 |
+
+### 沿真实调用链核对一次强杀
+
+[父进程](../scripts/real_llm/experiment.py) 启动临时 llama.cpp 与独立的[计数代理](../scripts/real_llm/service.py)。[子进程](../scripts/real_llm/worker.py) 把两个模型档位接到同一个本地 Qwen 服务。第四步的写事务中，只有写进程看得到尚未提交的 `llm.started`。外部读连接确认前三张模型回执和第四张工具回执后关闭。父进程终止自己拥有的写进程，随后由新进程恢复。这个屏障只存在于实验子类中。
+
+读[实测报告](REAL_LLM_RECOVERY_REPORT.md)时，先对照 `workers.kill.receipts` 与 `runs.case.events`，再用操作键把 `proxy` 请求和非缓存回执一一对应。用 `python -m scripts.run_real_llm_recovery --verify` 在没有 GPU 的机器上核对记录。需要替换业务层时，可对照[研究与 SQL 两种插件](../examples/README.md)找出任务图、工具和模型适配器的职责。
 
 ### 在本机观察一次恢复
 

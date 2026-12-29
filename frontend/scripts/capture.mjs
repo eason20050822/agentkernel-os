@@ -18,8 +18,10 @@ try {
     timeline: 'trace',
     fork: 'fork',
     chaos: 'chaos',
+    'real-llm': 'chaos?evidence=7b',
     mobile: 'trace',
   })) {
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue
     const mobile = name === 'mobile'
     const page = await browser.newPage({
       viewport: mobile ? { width: 375, height: 812 } : { width: 1440, height: 900 },
@@ -44,6 +46,7 @@ try {
     }
     if (view === 'trace') await page.getByRole('region', { name: '执行时间线' }).waitFor()
     if (view === 'chaos') await expect(page.locator('.bench-ledger tbody tr')).toHaveCount(3)
+    if (name === 'real-llm') await expect(page.locator('.proof-steps li')).toHaveCount(6)
     await page.evaluate(async () => {
       await document.fonts.ready
       window.scrollTo(0, 0)
