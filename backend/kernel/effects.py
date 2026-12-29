@@ -14,6 +14,7 @@ from ..providers.base import Completion, Provider, ProviderError, Request
 from .cache import SemanticCache
 from .journal import Doc, digest
 from .router import Decision, NoRouteAvailable, Router
+from .scheduler import Scheduler
 from .store import EventStore
 from .tools import ToolError, Tools
 
@@ -60,9 +61,11 @@ class Effects:
         router: Router,
         cache: SemanticCache,
         retry: RetryPolicy,
+        scheduler: Scheduler,
     ):
         self.store, self.provider = store, provider
         self.tools, self.router, self.cache, self.retry = tools, router, cache, retry
+        self.scheduler = scheduler
 
     async def _backoff(self, run_id: str, step: Step, phase: str, attempt: int, kind: str) -> None:
         if attempt >= self.retry.attempts:
@@ -195,6 +198,7 @@ class Effects:
                     version=version,
                     bypass=forced,
                     on_wait=partial(self._mark_wait, run_id, step.key, route.tier, attempt),
+                    wait_shared=self.scheduler.wait_shared,
                 ) as reservation:
                     hit = reservation.hit
                     if hit is None:

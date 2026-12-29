@@ -166,7 +166,9 @@ class Runtime:
         self.cache = cache or SemanticCache()
         self.tools = tools or Tools()
         self.retry = retry or RetryPolicy()
-        self.effects = Effects(store, provider, self.tools, self.router, self.cache, self.retry)
+        self.effects = Effects(
+            store, provider, self.tools, self.router, self.cache, self.retry, self.scheduler
+        )
         self._active: set[str] = set()
 
     def snapshot(self) -> Doc:

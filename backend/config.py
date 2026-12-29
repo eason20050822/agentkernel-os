@@ -26,6 +26,7 @@ class Settings(Contract):
     db: Path = Path("var/kernel.db")
     provider: Literal["simulator", "auto", "openai"] = "auto"
     concurrency: int = Field(default=8, ge=1, le=256)
+    max_parked: int | None = Field(default=None, ge=0, le=4096)
     rate: float = Field(default=50, gt=0, le=100000)
     burst: int = Field(default=12, ge=1, le=1024)
     sim_min_ms: int = Field(default=160, ge=0, le=60000)
@@ -83,7 +84,9 @@ class Settings(Contract):
         return Runtime(
             store,
             provider,
-            scheduler=Scheduler(self.concurrency, self.rate, self.burst),
+            scheduler=Scheduler(
+                self.concurrency, self.rate, self.burst, max_parked=self.max_parked
+            ),
             router=Router(
                 prices=prices, threshold=self.route_threshold, cooldown=0.2 if local else 4
             ),

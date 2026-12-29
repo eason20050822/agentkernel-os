@@ -101,6 +101,7 @@ class Fleet:
             "at_ms": stamp,
             "seq": self.cursor,
             "running": gauge["running"],
+            "parked": gauge["parked"],
             "ready": gauge["ready"],
             "active_runs": gauge["active_runs"],
             "bucket": round(gauge["tokens"], 3),

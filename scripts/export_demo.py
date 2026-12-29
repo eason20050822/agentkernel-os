@@ -93,7 +93,8 @@ async def record(store: EventStore, *, speed: float = 1.0) -> tuple[Doc, dict[st
         "schema": 1,
         "provider": runtime.provider.version,
         "scheduler": {
-            key: runtime.scheduler.snapshot()[key] for key in ("concurrency", "rate", "burst")
+            key: runtime.scheduler.snapshot()[key]
+            for key in ("concurrency", "rate", "burst", "max_parked")
         },
         "runs": [{**runs[rid], "scenario": cases[rid]} for rid in ids],
         "samples": samples,

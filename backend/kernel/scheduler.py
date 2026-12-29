@@ -6,13 +6,16 @@ import asyncio
 import heapq
 import math
 import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from contextvars import Context, copy_context
 from dataclasses import dataclass
 from functools import partial
 from graphlib import TopologicalSorter
 from itertools import count
-from typing import Any
+from typing import Any, TypeVar
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,10 +117,24 @@ class Scheduler:
     priority node can pass waiting work, while running calls keep their slots.
     """
 
-    def __init__(self, concurrency: int = 8, rate: float = 100, burst: int = 16) -> None:
+    def __init__(
+        self,
+        concurrency: int = 8,
+        rate: float = 100,
+        burst: int = 16,
+        *,
+        max_parked: int | None = None,
+    ) -> None:
         if type(concurrency) is not int or concurrency < 1:
             raise ValueError("concurrency must be a positive integer")
+        if max_parked is not None and (type(max_parked) is not int or max_parked < 0):
+            raise ValueError("max_parked must be a nonnegative integer")
         self.concurrency = concurrency
+        self.max_parked = 4 * concurrency if max_parked is None else max_parked
+        self._workers: set[asyncio.Task[Any]] = set()
+        self._parked: set[asyncio.Task[Any]] = set()
+        self._resuming: OrderedDict[asyncio.Task[Any], asyncio.Future[None]] = OrderedDict()
+        self._peak_parked = self._slot_yields = 0
         self._bucket = TokenBucket(rate, burst)
         self._ready: list[tuple[int, int, _Run, Node]] = []
         self._sequence = count()
@@ -136,11 +153,53 @@ class Scheduler:
             "ready": len(self._ready),
             "running": self._running,
             "peak_running": self._peak,
+            "parked": len(self._parked),
+            "max_parked": self.max_parked,
+            "peak_parked": self._peak_parked,
+            "slot_yields": self._slot_yields,
             "started": self._started,
             "completed": self._completed,
             "failed": self._failed,
             "cancelled": self._cancelled,
         }
+
+    async def wait_shared(self, pending: asyncio.Future[_T]) -> _T:
+        """Lend the slot only while another active worker owns this inference.
+
+        A parked node has a live stack but may not touch tools, SQLite or the
+        provider. It already paid its admission token. Even a failed producer
+        must wake its waiters through the same bounded slot accounting.
+        """
+        task = asyncio.current_task()
+        if (
+            pending.done()
+            or task is None
+            or task not in self._workers
+            or len(self._parked) >= self.max_parked
+        ):
+            return await asyncio.shield(pending)
+        self._running -= 1
+        self._parked.add(task)
+        self._slot_yields += 1
+        self._peak_parked = max(self._peak_parked, len(self._parked))
+        self._schedule()
+        try:
+            value = await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            # A cancelled waiter never runs the continuation. _finish() drains
+            # it without releasing the slot a second time.
+            raise
+        except BaseException:
+            await self._resume(task)
+            raise
+        await self._resume(task)
+        return value
+
+    async def _resume(self, task: asyncio.Task[Any]) -> None:
+        gate = asyncio.get_running_loop().create_future()
+        self._resuming[task] = gate
+        self._schedule()
+        await gate
 
     async def run(
         self, nodes: list[Node], execute: Execute, *, completed: dict[str, Any] | None = None
@@ -187,6 +246,16 @@ class Scheduler:
             heapq.heappush(self._ready, (-node.priority, next(self._sequence), run, node))
 
     def _schedule(self) -> None:
+        # Finish admitted work in wake-up order before admitting new nodes.
+        # This also works when the next bucket token is several seconds away.
+        while self._resuming and self._running < self.concurrency:
+            task, gate = self._resuming.popitem(last=False)
+            if gate.done():
+                continue
+            self._parked.remove(task)
+            self._running += 1
+            self._peak = max(self._peak, self._running)
+            gate.set_result(None)
         if self._ready and self._running < self.concurrency and self._wake is None:
             self._wake = asyncio.get_running_loop().call_soon(self._dispatch, context=Context())
 
@@ -206,11 +275,17 @@ class Scheduler:
             self._started += 1
             self._peak = max(self._peak, self._running)
             task = run.context.run(asyncio.create_task, run.invoke(node))
+            self._workers.add(task)
             run.running.add(task)
             task.add_done_callback(partial(self._finish, run, node))
 
     def _finish(self, run: _Run, node: Node, task: asyncio.Task[Any]) -> None:
-        self._running -= 1
+        self._workers.remove(task)
+        if task in self._parked:
+            self._parked.remove(task)
+            self._resuming.pop(task, None)
+        else:
+            self._running -= 1
         run.running.remove(task)
         try:
             value = task.result()

@@ -96,11 +96,15 @@ def trial_from_log(index: int, state: Doc, events: list[Doc], latency_ms: float)
     return row
 
 
-def benchmark_runtime(store: EventStore, config: BenchConfig) -> Runtime:
+def benchmark_runtime(
+    store: EventStore, config: BenchConfig, *, max_parked: int | None = None
+) -> Runtime:
     return Runtime(
         store,
         provider=Simulator(config.min_ms, config.max_ms, config.seed),
-        scheduler=Scheduler(config.concurrency, rate=100_000, burst=config.concurrency),
+        scheduler=Scheduler(
+            config.concurrency, rate=100_000, burst=config.concurrency, max_parked=max_parked
+        ),
         router=Router(cooldown=0.02),
         tools=Tools(config.tool_ms),
         retry=RetryPolicy(
@@ -114,8 +118,10 @@ async def run_kernel(
     specs: list[RunSpec],
     store: EventStore,
     progress: Progress | None = None,
+    *,
+    max_parked: int | None = None,
 ) -> tuple[list[Trial], float, Doc]:
-    runtime = benchmark_runtime(store, config)
+    runtime = benchmark_runtime(store, config, max_parked=max_parked)
     finished = 0
     start = time.perf_counter()
 
@@ -134,12 +140,16 @@ async def run_kernel(
     rows = []
     for index, (run_id, duration) in enumerate(timings):
         rows.append(trial_from_log(index, store.replay(run_id), store.events(run_id), duration))
+    scheduler = runtime.scheduler.snapshot()
     audit = {
         "verified_runs": len(rows),
         "event_count": store.db.execute("SELECT count(*) FROM events").fetchone()[0],
         "archive_rows": store.db.execute("SELECT count(*) FROM vmm_archive").fetchone()[0],
         "sqlite_check": store.db.execute("PRAGMA quick_check").fetchone()[0],
-        "peak_running": runtime.scheduler.snapshot()["peak_running"],
+        "peak_running": scheduler["peak_running"],
+        "max_parked": scheduler["max_parked"],
+        "peak_parked": scheduler["peak_parked"],
+        "slot_yields": scheduler["slot_yields"],
         "cache": runtime.cache.snapshot(),
         "provider_calls": runtime.provider.calls,
         "tool_calls": runtime.tools.calls,

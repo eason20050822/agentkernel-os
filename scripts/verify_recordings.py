@@ -244,6 +244,11 @@ def _sample(fleet: Fleet, sample: Doc, scheduler: Doc) -> None:
     ):
         _require(type(sample[key]) is int and 0 <= sample[key] <= limit, f"scheduler {key}")
     _require(0 <= sample["bucket"] <= scheduler["burst"], "scheduler bucket")
+    if "max_parked" in scheduler:
+        _require(
+            type(sample["parked"]) is int and 0 <= sample["parked"] <= scheduler["max_parked"],
+            "scheduler parked",
+        )
     while fleet.window and fleet.window[0][0] <= sample["at_ms"] - 1000:
         fleet.window.popleft()
     usage = fleet.usage
@@ -280,6 +285,7 @@ def _fleet(manifest: Doc, events: list[Doc]) -> None:
     _require(all(scheduler[k] > 0 for k in ("concurrency", "burst", "rate")), "scheduler settings")
     _require(samples[0]["seq"] == 0 and samples[-1]["seq"] == len(events), "sample coverage")
     _require(all(samples[-1][k] == 0 for k in ("running", "ready", "active_runs")), "final gauges")
+    _require(samples[-1].get("parked", 0) == 0, "parked work after final sample")
     fleet, stamp, log = Fleet(), 0, []
     for i, sample in enumerate(samples):
         with _at(f"samples[{i}]"):

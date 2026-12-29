@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import OrderedDict
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from math import isfinite
@@ -155,7 +155,10 @@ class SemanticCache:
         # Constant TTL + monotonic writes give a bounded, sorted expiry queue.
         self._expires: OrderedDict[_Key, float] = OrderedDict()
         self._exact_hits = self._semantic_hits = self._misses = 0
-        self._pending: dict[_Key, asyncio.Future[Hit | None]] = {}
+        self._pending: dict[_Key, asyncio.Future[_Entry | None]] = {}
+        # A scheduling hint, never a source of answers. Courtesy variants with
+        # the same ordered core can defer a second cold miss until publication.
+        self._warming: dict[_Group, _Key] = {}
         self._coalesced = 0
         self._puts = self._expirations = self._evictions = 0
 
@@ -255,42 +258,80 @@ class SemanticCache:
         version: str,
         bypass: bool = False,
         on_wait: Callable[[], None] | None = None,
+        wait_shared: Callable[[asyncio.Future[_Entry | None]], Awaitable[_Entry | None]]
+        | None = None,
     ) -> AsyncIterator[Reservation]:
         """Coalesce identical in-flight requests. Share only after the owner's commit.
 
-        The raw query is part of the flight key. Approximate matches are only
-        used for completed values. A cancelled wait cannot cancel the owner.
+        Use the same normalized equality as an exact cache lookup. Approximate
+        matches require completed values. A cancelled wait cannot cancel the owner.
         Failure wakes the other callers to elect a new owner on their own terms.
         """
-        if bypass:
+        normalized = "" if bypass else _normalize(query)
+        if not normalized:
             self._misses += 1
             yield Reservation()
             return
-        key = (scope, version, query)
+        key = (scope, version, normalized)
+        group = _group(key)
+        guarded = bool(group[2]) and self._threshold < 1 and wait_shared is not None
+        if guarded and key not in self._pending and group not in self._groups:
+            leader = self._warming.get(group)
+            if leader and self._may_wait(normalized, leader[2]):
+                # Only an existing producer can be awaited. Do not register
+                # this waiter as a producer, or two misses could form a cycle.
+                if on_wait:
+                    on_wait()
+                    on_wait = None
+                await wait_shared(self._pending[leader])
+                # Ignore the producer's value. A similar query still has to
+                # pass the ordinary completed-entry lookup below.
         while pending := self._pending.get(key):
             if on_wait:
                 on_wait()
                 on_wait = None
-            result = await asyncio.shield(pending)
+            result = await (wait_shared(pending) if wait_shared else asyncio.shield(pending))
             if result is not None:
+                # A follower may wait for a scheduler slot after publication.
+                # Recheck TTL, eviction and replacement before granting a hit.
+                self._expire()
+                entry = self._entries.get(key)
+                # Compare the write generation, not the value: an interned string
+                # or a reused object can be published twice under the same key.
+                if entry is not result:
+                    continue
+                self._entries.move_to_end(key)
+                self._groups[_group(key)].move_to_end(key)
                 self._coalesced += 1
-                yield Reservation(result)
+                yield Reservation(Hit(entry.value, 1.0, coalesced=True))
                 return
         if hit := self.lookup(query, scope=scope, version=version):
             yield Reservation(hit)
             return
         pending = asyncio.get_running_loop().create_future()
         self._pending[key] = pending
+        if guarded:
+            self._warming.setdefault(group, key)
         owner = Reservation()
         committed = None
         try:
             yield owner
             if owner._result is not None:
                 self.put(query, owner._result.value, scope=scope, version=version)
-                committed = owner._result
+                committed = self._entries[key]
         finally:
             del self._pending[key]
+            if self._warming.get(group) == key:
+                del self._warming[group]
             pending.set_result(committed)
+
+    def _may_wait(self, text: str, other: str) -> bool:
+        """Skip speculative waits when the completed lookup could not match."""
+        left, right = _shingles(text), _shingles(other)
+        if not left or not right or _facts(text) != _facts(other):
+            return False
+        score = 2 * len(left & right) / (len(left) + len(right))
+        return self._threshold <= score < 1
 
     def snapshot(self) -> dict[str, int | float]:
         """Return current occupancy and cumulative metrics without prompts or values."""

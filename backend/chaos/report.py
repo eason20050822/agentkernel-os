@@ -252,6 +252,8 @@ def render_report(report: Doc, *, previous: str = "") -> str:
 
 内核组逐条回放校验了 {audit["verified_runs"]} 个任务，共 {audit["event_count"]} 条事件。SQLite `quick_check` 返回 `{audit["sqlite_check"]}`，实测峰值并发为 {audit["peak_running"]}。主任务的 VMM 命中 {kernel["page_hits"]} / 请求 {kernel["page_requests"]}，命中率为 {_pct(kernel["page_hit_rate"])}。
 
+等待同键结果的节点共让出调度槽位 {audit.get("slot_yields", 0)} 次，等待峰值 {audit.get("peak_parked", 0)}，上限 {audit.get("max_parked", 0)}。这些节点仍占用内存。收到结果后须重新取得槽位才能继续，复用前还会复查 TTL。等待者可因取消或上游失败而无法复用，所以让出次数与合并命中次数可以不同。
+
 {_memory(report["vmm"])}
 
 ## 复现与测量局限

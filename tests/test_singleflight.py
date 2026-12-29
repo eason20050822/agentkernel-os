@@ -83,6 +83,119 @@ async def test_different_contexts_scopes_and_raw_queries_do_not_join_in_flight()
             completed.publish("bad")
 
 
+async def test_only_normalized_exact_keys_may_share_active_work():
+    cache = SemanticCache()
+    joined = asyncio.Event()
+
+    async def follower():
+        async with cache.reserve(" 读取 网关延迟。 ", on_wait=joined.set, **KEY) as reservation:
+            return reservation.hit
+
+    async with cache.reserve("读取网关延迟", **KEY) as owner:
+        task = asyncio.create_task(follower())
+        await asyncio.wait_for(joined.wait(), 2)
+        assert cache.snapshot()["in_flight"] == 1
+        owner.publish("281 ms")
+    assert await task == Hit("281 ms", 1, coalesced=True)
+    async with cache.reserve("!!!", **KEY) as empty, cache.reserve("??", **KEY) as other:
+        assert not empty.hit and not other.hit and cache.snapshot()["in_flight"] == 0
+    async with cache.reserve("limit 50 MBps", **KEY), cache.reserve("limit 50 Mbps", **KEY):
+        assert cache.snapshot()["in_flight"] == 2
+
+
+@pytest.mark.parametrize("change", ["expire", "evict", "replace", "republish"])
+async def test_parked_follower_revalidates_the_published_value_before_receipt(change):
+    now = 0
+    cache = SemanticCache(capacity=1, ttl=1, clock=lambda: now)
+    waiting = asyncio.Event()
+    resume = asyncio.Event()
+
+    async def wait_for_slot(pending):
+        result = await asyncio.shield(pending)
+        await resume.wait()
+        return result
+
+    async def follower():
+        async with cache.reserve(
+            "current", on_wait=waiting.set, wait_shared=wait_for_slot, **KEY
+        ) as reservation:
+            return reservation.hit
+
+    async with cache.reserve("current", **KEY) as owner:
+        task = asyncio.create_task(follower())
+        await asyncio.wait_for(waiting.wait(), 2)
+        owner.publish("old")
+    if change == "expire":
+        now = 1
+    elif change == "evict":
+        cache.put("unrelated", "different", **KEY)
+    elif change == "republish":
+        cache.put("current", "old", **KEY)
+    else:
+        cache.put("current", "updated", **KEY)
+    resume.set()
+    hit = await asyncio.wait_for(task, 2)
+    assert hit == {"replace": Hit("updated", 1), "republish": Hit("old", 1)}.get(change)
+    assert cache.snapshot()["coalesced_hits"] == 0
+    assert cache.snapshot()["in_flight"] == 0
+
+
+@pytest.mark.parametrize("outcome", ["success", "failed", "expired"])
+async def test_courtesy_variant_only_waits_for_publication_then_checks_ordinary_rules(outcome):
+    now = 0.0
+    cache = SemanticCache(ttl=1, clock=lambda: now)
+    joined = asyncio.Event()
+    prompt = "列出网关昨天每小时的吞吐量"
+
+    async def wait(future):
+        nonlocal now
+        result = await asyncio.shield(future)
+        if outcome == "expired":
+            now = 2
+        return result
+
+    async def second():
+        async with cache.reserve(
+            "请" + prompt, wait_shared=wait, on_wait=joined.set, **KEY
+        ) as other:
+            if other.hit is None:
+                other.publish("new")
+            return other.hit
+
+    async with cache.reserve(prompt, wait_shared=wait, **KEY) as owner:
+        follower = asyncio.create_task(second())
+        await asyncio.wait_for(joined.wait(), 2)
+        assert not follower.done() and cache.snapshot()["in_flight"] == 1
+        if outcome == "success" or outcome == "expired":
+            owner.publish("approved")
+    hit = await asyncio.wait_for(follower, 2)
+    if outcome == "success":
+        assert hit.value == "approved" and hit.similarity < 1 and not hit.coalesced
+        assert cache.snapshot()["semantic_hits"] == 1
+    else:
+        assert hit is None
+        assert cache.lookup("请" + prompt, **KEY).value == "new"
+    assert not cache._warming and not cache._pending
+
+
+async def test_different_instructions_and_tenants_never_wait_on_a_fuzzy_key():
+    cache = SemanticCache()
+
+    async def forbidden(future):
+        raise AssertionError("must not wait")
+
+    for variant, scope in [
+        ("请降低延迟到 24 s", KEY),
+        ("请不要降低延迟到 24 ms", KEY),
+        ("请降低延迟到 24 ms", dict(KEY, scope="different")),
+        ("请降低延迟到 24 ms", dict(KEY, version="different")),
+    ]:
+        async with cache.reserve("降低延迟到 24 ms", wait_shared=forbidden, **KEY):
+            async with cache.reserve(variant, wait_shared=forbidden, **scope) as other:
+                assert other.hit is None
+    assert not cache._warming
+
+
 class BlockingProvider:
     version = "test-flight"
 
@@ -129,7 +242,7 @@ def watch_waiters(runtime, expected, monkeypatch):
 async def test_one_paid_call_for_100_simultaneous_dags_with_independent_receipts(monkeypatch):
     with EventStore() as db:
         provider = BlockingProvider()
-        runtime = Runtime(db, provider, scheduler=Scheduler(100, 500, 100))
+        runtime = Runtime(db, provider, scheduler=Scheduler(100, 500, 100, max_parked=0))
         joined = watch_waiters(runtime, 99, monkeypatch)
         tasks = [asyncio.create_task(runtime.run(spec(), run_id=f"r-{i}")) for i in range(100)]
         try:

@@ -233,6 +233,12 @@ def _audit(data: dict, kernel: dict) -> None:
     )
     _counts("audit", audit, "archive_rows", "event_count", "peak_running")
     _require(1 <= audit["peak_running"] <= config["concurrency"], "audit.peak_running out of range")
+    if "max_parked" in audit:
+        _counts("audit", audit, "max_parked", "peak_parked", "slot_yields")
+        _require(
+            audit["peak_parked"] <= min(audit["max_parked"], audit["slot_yields"]),
+            "audit.peak_parked out of range",
+        )
     _require(
         steps * kernel["completed"] <= audit["archive_rows"] <= steps * tasks,
         "audit.archive_rows inconsistent with completed steps",
@@ -494,6 +500,7 @@ def _markdown(document: str, data: dict) -> None:
 
 def parse_report(source: str | bytes, *, name: str) -> dict:
     """Reject ambiguous or non-finite data in a raw report or comparison archive."""
+
     def unique(pairs):
         result = {}
         for key, value in pairs:
