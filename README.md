@@ -2,14 +2,14 @@
 
 让多智能体任务在进程崩溃后接着跑，回到任意已启动步骤改写输入，再把两条时间线放在一起核对。
 
-[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌压测](docs/CHAOS_BENCHMARK_REPORT.md) · [架构与源码导读](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md)
+[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos) · [混沌压测](docs/CHAOS_BENCHMARK_REPORT.md) · [架构与源码导读](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md)
 
 ![在同一时间轴查看调度负载、三级内存、事件流和模型路由](docs/images/overview.png)
 
 ## 先用 90 秒走完一次故障复盘
 
 1. 打开[执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace)，点「崩溃」。时间线定位到故障节点，右侧显示事件序号、输入检查点和恢复记录。缩放、展开子调用，或切换到 DAG 看并行关系。
-2. 打开[时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork)，沿用默认的支付网关任务，在最后一步点「创建分支 B」。核对模型、超时重试、最终建议和新增成本。切换计费范围可把原分支也限制在同一段。
+2. 打开[执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)，沿用默认的支付网关任务，在最后一步点「创建分支 B」。核对模型、超时重试、最终建议和新增成本。切换计费范围可把原分支也限制在同一段。
 3. 在[混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)看三组实测。调高 Worker 中断概率再推演，留意数据来源标签。想把参数真正交给 Python，启动下方的本机模式。
 
 | 数据来源 | 可以做什么 | 计算发生在哪里 |
@@ -51,15 +51,27 @@ Set-Location agentkernel-os
 ## 实测和复现
 
 <!-- BEGIN MEASURED -->
-默认种子 `20261228`，每组 100 个十二步 DAG，共享 24 个并发槽位的上限。以下为 v1 在本机的一次实测。
+**v2 默认实测**　2026-12-29，种子 `20261228`。三组分别执行相同的 100 个十二步 DAG，各有 24 个执行槽。使用本地模型模拟器，SQLite、异步调度、失败重试和恢复都实际执行。
 
 | 执行策略 | 完成任务 | 成功 P95 | 重复成功的模型 / 工具调用 | 每成功任务模拟费用 |
 | --- | ---: | ---: | ---: | ---: |
-| Naive-Runner | 14 / 100 | 1,442 ms | 0 / 0 | $0.05868 |
-| Standard-Retry | 100 / 100 | 3,305 ms | 262 / 183 | $0.02621 |
-| AgentKernel-OS | 100 / 100 | 3,834 ms | 0 / 0 | $0.00435 |
+| Naive-Runner | 14 / 100 | 1456.483 ms | 0 / 0 | $0.058521071 |
+| Standard-Retry | 100 / 100 | 3301.515 ms | 264 / 181 | $0.026230600 |
+| AgentKernel-OS | 100 / 100 | 2272.193 ms | 0 / 0 | $0.000815801 |
 
-v1 内核恢复了 30 次，回放校验了 11,833 条事件。缓存命中 795 / 1,242 次。与同量推理全部使用 Strong 且无缓存的估算相比，综合模拟费用低 69.92%。v1 的 P95 高于 Standard-Retry，持久化和上下文处理也会消耗时间。
+内核完成 31 次恢复，回放校验 100 条运行链、11,548 条事件。1,208 次逻辑尝试中，精确命中 463 次、相似命中 403 次、同键合流 249 次，实际调用模拟器 93 次。峰值 24 个执行节点，39 个挂起节点，累计让槽 442 次。
+
+**三组额外对照**　每个值取批次中位数，百分比先算每对变化再取中位数。每批 100 个任务。
+
+| 问题 | 样本 | 成功 P95（秒） | 配对 P95 变化 | 配对模拟费用变化 |
+| --- | ---: | ---: | ---: | ---: |
+| 标准负载 v1 → v2 | 4 对 | 2.61 → 2.27 | −14.97% | −80.22% |
+| 高延迟下把占槽等待改成让槽与合流 | 4 对调优样本 | 8.13 → 4.74 | −40.81% | −17.32% |
+| 同一最终代码，仅将可挂起数从 0 改为 96 | 6 对独立种子 | 7.86 → 4.23 | −48.50% | +14.32% |
+
+同键请求只共享已提交结果。等待者让出执行槽，取回后重查 TTL、淘汰和写入代次。独立复测中 6 对 P95 都有改善，更多不同请求并行也带来了额外费用。默认挂起上限为执行并发的 4 倍，可用 `AK_MAX_PARKED` 调整。详见 [复盘与全部原始记录](docs/CHAOS_BENCHMARK_REPORT.md) 和 [工作台对照数据](frontend/src/data/tuning.json)。
+
+**VMM**　在 256 token、每策略 500 次独立探测下，FIFO、LRU、Importance 的检索前驻留率分别为 41.6%、49.2%、65.4%。三者均正确召回 500 次，整页留在 L1 的有 478 次，另 22 次由限长摘录把目标带进本次窗口。
 <!-- END MEASURED -->
 
 完整[逐任务原始数据](backend/chaos/results.json)、[浏览器摘要](frontend/src/data/benchmark.json)和[统计口径](docs/CHAOS_BENCHMARK_REPORT.md)可交叉核对。延迟包含排队和退避。故障按种子、步骤和尝试号抽样，调度交错、机器负载及缓存填充时机仍会影响观测值。早停较多的组，成功延迟只反映幸存任务。
@@ -77,6 +89,9 @@ python -m backend.chaos.run_stress_bench
 
 # 重新录制静态演示，再构建前端
 python -m scripts.export_demo
+python -m scripts.verify_benchmark
+python -m scripts.verify_recordings
+python -m scripts.publish_comparisons
 npm --prefix frontend run build
 ```
 
@@ -88,9 +103,10 @@ npm --prefix frontend run build
 | --- | --- |
 | 如何拒绝环、未知依赖及超过预算的系统页？ | [输入契约](backend/models.py) · [三套示例 DAG](backend/workflows.py) |
 | 任务排队、优先级和限流如何协作？ | [跨任务调度器](backend/kernel/scheduler.py) |
+| 多个请求如何共用一次推理，让等待者交还执行槽？ | [单飞与二次校验](backend/kernel/cache.py) · [两槽压力测试](tests/test_slot_lending.py) · [边界回归](tests/test_singleflight.py) |
 | 崩溃后如何判断某个调用已经完成？ | [执行循环](backend/kernel/durable.py) · [调用与重试](backend/kernel/effects.py) · [事件投影](backend/kernel/journal.py) |
 | 分叉边界上还有兄弟节点在运行，哪些结果可以继承？ | [存储事务与分叉](backend/kernel/store.py) · [真实进程强杀测试](tests/test_process_recovery.py) |
-| 预算只剩 256 token 时，什么内容留在热窗？ | [三级内存](backend/kernel/vmm.py) · [50 步记忆实验](backend/chaos/memory_bench.py) |
+| 预算只剩 256 token 时，什么内容留在热窗？ | [三级内存](backend/kernel/vmm.py) · [全文排序](backend/kernel/retrieval.py) · [证据摘录](backend/kernel/excerpt.py) · [50 步记忆实验](backend/chaos/memory_bench.py) |
 | 路由、熔断、缓存各自节省了什么？ | [路由与熔断](backend/kernel/router.py) · [缓存](backend/kernel/cache.py) · [费用分母](backend/chaos/metrics.py) |
 | 如何从事件恢复时间线？ | [SSE 和查询](backend/main.py) · [Span 与 Chrome Trace](backend/telemetry.py) · [火焰图](frontend/src/components/Waterfall.tsx) |
 
@@ -128,10 +144,11 @@ Set-Location frontend
 npm ci
 npm run lint
 npm test
-npm run typecheck
+npx tsc --noEmit
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm run test:a11y
 npm run capture
 ```
 

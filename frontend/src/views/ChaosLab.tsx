@@ -28,6 +28,7 @@ import {
   YAxis,
 } from 'recharts'
 import { api, benchmark, downloadJSON, github, startBenchmark, type BenchJob } from '../data'
+import tuning from '../data/tuning.json'
 import { Modal } from '../components/Modal'
 import { duration, faultText, integer, percent, policyText } from '../format'
 import { simulateChaos } from '../sim/chaos'
@@ -219,7 +220,72 @@ function Architecture({ data, source }: { data: Benchmark; source: keyof typeof 
   )
 }
 
-function BenchTable({ runners }: { runners: RunnerStats[] }) {
+function CacheBreakdown({
+  kernel,
+  cache,
+}: {
+  kernel: RunnerStats
+  cache?: Benchmark['audit']['cache']
+}) {
+  const merged = cache?.coalesced_hits ?? kernel.cache_coalesced_hits ?? 0
+  const segments = [
+    ...(cache
+      ? [
+          { name: '精确命中', value: cache.exact_hits, color: '#3ed6b4' },
+          { name: '相似命中', value: cache.semantic_hits, color: '#60a5fa' },
+        ]
+      : [{ name: '已有缓存', value: kernel.cache_hits - merged, color: '#3ed6b4' }]),
+    { name: '并发合并', value: merged, color: '#ad95ff' },
+    { name: '未命中', value: kernel.cache_lookups - kernel.cache_hits, color: '#7286a2' },
+  ]
+  return (
+    <div className="cache-account">
+      <div className="cache-scale">
+        <strong>内核缓存</strong>
+        <span className="mono">
+          {integer(kernel.cache_hits)} / {integer(kernel.cache_lookups)}
+        </span>
+        <div className="cache-stack" aria-hidden="true">
+          {segments.map(({ name, value, color }) => (
+            <i
+              key={name}
+              style={{ width: (value / (kernel.cache_lookups || 1)) * 100 + '%', background: color }}
+            />
+          ))}
+        </div>
+      </div>
+      <dl>
+        {segments.map(({ name, value, color }) => (
+          <div key={name}>
+            <dt>
+              <i style={{ background: color }} />
+              {name}
+            </dt>
+            <dd>{integer(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="below">
+        {cache
+          ? '相似匹配阈值 ' + cache.threshold.toFixed(2) + '。合并只计等待后成功复用的请求。'
+          : '推演中有 ' + integer(kernel.cache_waits ?? 0) + ' 次等待。等待失败后会重新查找。'}
+        模型调用 {integer(kernel.llm_calls)} 次
+        {kernel.fast_calls != null && kernel.strong_calls != null
+          ? '（Fast ' + integer(kernel.fast_calls) + '，Strong ' + integer(kernel.strong_calls) + '）'
+          : ''}
+        。
+      </p>
+    </div>
+  )
+}
+
+function BenchTable({
+  runners,
+  cache,
+}: {
+  runners: RunnerStats[]
+  cache?: Benchmark['audit']['cache']
+}) {
   return (
     <section className="panel bench-ledger">
       <div className="panel-head">
@@ -269,12 +335,14 @@ function BenchTable({ runners }: { runners: RunnerStats[] }) {
         内核恢复时复用了已有回执，估计避免重算 {integer(runners[2].replay_tokens)} tokens。缓存另节省{' '}
         {integer(runners[2].cache_saved_tokens)} tokens。
       </p>
+      <CacheBreakdown kernel={runners[2]} cache={cache} />
     </section>
   )
 }
 
 function MemoryComparison({ data }: { data: Benchmark }) {
   const rows = data.vmm
+  const weighted = rows.find((row) => row.policy === 'importance')
   return (
     <section className="panel bench-memory">
       <header className="panel-head">
@@ -327,8 +395,88 @@ function MemoryComparison({ data }: { data: Benchmark }) {
             每种策略使用相同的 {rows[0].budget} token 工作窗，核对 {rows[0].probes}{' '}
             次检索。召回按第一名的页 ID 与答案共同判定。此对照独立于故障滑块。
           </p>
+          {weighted && weighted.visible_rate != null && (
+            <p className="window-evidence">
+              <strong>重要性加权</strong>
+              <span>
+                整页留在 L1{' '}
+                <b>
+                  {weighted.retained}/{weighted.probes}
+                </b>
+              </span>
+              <span>
+                超长页摘录可见{' '}
+                <b>
+                  {weighted.report_visible}/{weighted.report_probes}
+                </b>
+              </span>
+              <span>
+                最终答案可见 <b>{percent(weighted.visible_rate)}</b>
+              </span>
+            </p>
+          )}
         </div>
       </div>
+    </section>
+  )
+}
+
+function PairedBenchmarks() {
+  const rows = [
+    ['标准负载', 'v1 → v2', tuning.standard],
+    ['高延迟调优', '占槽 → 让槽与合流', tuning.tuning],
+    ['独立复测', '仅调整等待上限 0 → ' + tuning.holdout.cap, tuning.holdout],
+  ] as const
+  const signed = (n: number) => (n > 0 ? '+' : '') + n.toFixed(1) + '%'
+  const seconds = (n: number) => (n / 1000).toFixed(2)
+  return (
+    <section className="panel paired-bench" aria-label="版本与调度对照">
+      <header className="panel-head">
+        <h2 className="panel-title">
+          <Gauge />
+          版本与调度对照
+        </h2>
+        <span className="tag mint">固定实测</span>
+      </header>
+      <div className="paired-runs">
+        {rows.map(([label, detail, row]) => (
+          <div key={label}>
+            <h3>
+              {label} · {row.pairs} 对
+            </h3>
+            <p>{detail}</p>
+            <dl>
+              <div>
+                <dt>成功 P95</dt>
+                <dd>
+                  {seconds(row.success_p95.baseline)} → {seconds(row.success_p95.candidate)} s
+                </dd>
+              </div>
+              <div>
+                <dt>配对变化</dt>
+                <dd>{signed(row.success_p95.median_delta_pct)}</dd>
+              </div>
+              <div>
+                <dt>模型调用</dt>
+                <dd>
+                  {row.llm_calls.baseline} → {row.llm_calls.candidate}
+                </dd>
+              </div>
+              <div>
+                <dt>模拟费用</dt>
+                <dd>
+                  ${row.cost_usd.baseline.toFixed(4)} → ${row.cost_usd.candidate.toFixed(4)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        ))}
+      </div>
+      <p className="bench-caption">
+        每组提交 100 个任务，取各批中位数。配对变化先按相同种子计算，再取中位数。
+        独立复测两侧均启用合流，重复成功的模型调用共 {tuning.holdout.duplicate_llm} 次。
+        让槽提高了吞吐，也增加了部分新调用。此处数据不随滑块改变。
+      </p>
     </section>
   )
 }
@@ -513,8 +661,12 @@ export function ChaosLab({ mode }: { mode: Mode }) {
           </section>
           <Architecture data={data} source={source} />
         </div>
-        <BenchTable runners={data.runners} />
+        <BenchTable
+          runners={data.runners}
+          cache={source === 'estimate' ? undefined : data.audit.cache}
+        />
         <MemoryComparison data={data} />
+        <PairedBenchmarks />
         <button className="text-link justify-self-start" onClick={() => setMethod(true)}>
           <Info size={14} /> 了解计量口径与实测限制
         </button>

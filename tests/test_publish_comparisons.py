@@ -74,3 +74,14 @@ def test_a_matching_digest_is_not_enough_to_hide_a_changed_individual_trial():
 
     with pytest.raises(ValueError, match="input_tokens|nano|tokens"):
         publication.validate_archive(_mutated(change))
+
+
+def test_release_and_all_grids_rebuild_the_displayed_cost_and_latency():
+    result = publication.release_summary((publication.ARCHIVES / "release.zip").read_bytes())
+    assert result == json.loads(publication.TUNING.read_bytes())
+    assert result["standard"]["pairs"] == result["tuning"]["pairs"] == 4
+    assert result["holdout"]["pairs"] == 6
+    assert result["holdout"]["duplicate_llm"] == 0
+    assert result["tuning"]["cost_usd"]["median_delta_pct"] < 0
+    assert result["holdout"]["cost_usd"]["median_delta_pct"] > 0
+    assert result["holdout"]["success_p95"]["median_delta_pct"] < 0

@@ -150,6 +150,7 @@ export interface Sample {
   at_ms: number
   seq: number
   running: number
+  parked?: number
   ready: number
   active_runs: number
   bucket: number
@@ -188,6 +189,7 @@ export interface ActivityEvent {
 
 export interface SchedulerInfo {
   concurrency: number
+  max_parked?: number
   rate: number
   burst: number
 }
@@ -218,6 +220,10 @@ export interface RunnerStats {
   cache_hits: number
   cache_lookups: number
   cache_saved_tokens: number
+  cache_waits?: number
+  cache_coalesced_hits?: number
+  fast_calls?: number
+  strong_calls?: number
   recoveries: number
   replay_tokens: number
   replay_saving: number | null
@@ -239,6 +245,10 @@ export interface MemoryBench {
   recall_rate: number
   l1_residency_rate: number
   retention_rate: number
+  retained: number
+  visible_rate?: number
+  report_probes: number
+  report_visible?: number
   evictions: number
   faults: number
   compression_ratio: number
@@ -259,5 +269,15 @@ export interface Benchmark {
     archive_rows: number
     sqlite_check: string
     peak_running: number
+    peak_parked?: number
+    max_parked?: number
+    slot_yields?: number
+    cache: {
+      exact_hits: number
+      semantic_hits: number
+      coalesced_hits?: number
+      misses: number
+      threshold: number
+    }
   }
 }

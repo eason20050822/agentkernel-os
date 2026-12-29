@@ -39,7 +39,9 @@ function Kpis({ fleet, index }: { fleet: Fleet; index: number }) {
       label: '并发槽位',
       value: current.running,
       unit: '/ ' + scheduler.concurrency,
-      note: '就绪队列 ' + current.ready + ' · 活跃任务 ' + current.active_runs,
+      note: current.parked
+        ? '就绪 ' + current.ready + ' · 等待缓存 ' + current.parked + ' · 活跃 ' + current.active_runs
+        : '就绪队列 ' + current.ready + ' · 活跃任务 ' + current.active_runs,
       color: 'var(--mint)',
       values: series.map((s) => s.running),
     },

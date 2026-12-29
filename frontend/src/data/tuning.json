@@ -1,0 +1,91 @@
+{
+  "revisions": {
+    "baseline": "9f1c37701aba96b3a52f0a959e42e1e66680031e",
+    "candidate": "431f41eb76b51f6acf8a7aa8aad3028e5e6af200"
+  },
+  "standard": {
+    "pairs": 4,
+    "success_p95": {
+      "paired_n": 4,
+      "baseline": 2607.6665000000003,
+      "candidate": 2273.6835,
+      "median_delta": -389.5615,
+      "relative_n": 4,
+      "median_delta_pct": -14.971589920315443,
+      "range_pct": [
+        -17.882801041804044,
+        -5.088515865793031
+      ],
+      "lower": 4,
+      "higher": 0
+    },
+    "cost_usd": {
+      "paired_n": 4,
+      "baseline": 0.41626779999999997,
+      "candidate": 0.07422025,
+      "median_delta": -0.333390875,
+      "relative_n": 4,
+      "median_delta_pct": -80.21994408554794,
+      "range_pct": [
+        -87.76657635228582,
+        -78.9706502680719
+      ],
+      "lower": 4,
+      "higher": 0
+    },
+    "llm_calls": {
+      "paired_n": 4,
+      "baseline": 420.0,
+      "candidate": 92.5,
+      "median_delta": -327.0,
+      "relative_n": 4,
+      "median_delta_pct": -77.9788838612368,
+      "range_pct": [
+        -85.03086419753086,
+        -76.44444444444444
+      ],
+      "lower": 4,
+      "higher": 0
+    }
+  },
+  "tuning": {
+    "pairs": 4,
+    "cap": 96,
+    "duplicate_llm": 0,
+    "success_p95": {
+      "baseline": 8130.4675,
+      "candidate": 4742.4515,
+      "median_delta_pct": -40.81373842972116
+    },
+    "cost_usd": {
+      "baseline": 0.115758925,
+      "candidate": 0.08990165,
+      "median_delta_pct": -17.317896930191278
+    },
+    "llm_calls": {
+      "baseline": 118.5,
+      "candidate": 105.5,
+      "median_delta_pct": -11.504765909728066
+    }
+  },
+  "holdout": {
+    "pairs": 6,
+    "cap": 96,
+    "duplicate_llm": 0,
+    "success_p95": {
+      "baseline": 7856.6165,
+      "candidate": 4226.5875,
+      "median_delta_pct": -48.501086182224725
+    },
+    "cost_usd": {
+      "baseline": 0.07173575,
+      "candidate": 0.086585075,
+      "median_delta_pct": 14.323100634079445
+    },
+    "llm_calls": {
+      "baseline": 88.5,
+      "candidate": 101.0,
+      "median_delta_pct": 10.36494369827703
+    }
+  }
+}

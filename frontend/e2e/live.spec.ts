@@ -1,4 +1,5 @@
-import { expect, fits, liveBase, test } from './fixture'
+import { randomUUID } from 'node:crypto'
+import { apiPort, expect, fits, liveBase, test } from './fixture'
 
 test.skip(
   Boolean(process.env.AK_E2E_BASE || process.env.AK_STATIC_ONLY),
@@ -61,16 +62,36 @@ test('本机新建任务，通过 SSE 恢复，再从检查点创建真实分支
   await fits(page)
 })
 
-test('本机可取消运行并回到持久化历史', async ({ page }) => {
-  await page.goto(liveBase + '#/overview')
-  await page.getByRole('button', { name: '新建运行' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('注入演示故障').uncheck()
-  await dialog.getByRole('button', { name: '启动运行' }).click()
+test('本机可取消运行并回到持久化历史', async ({ page, request }) => {
+  // All browsers share one live API. Use an isolated, serial workload so an
+  // earlier browser's hot demo cache cannot finish this run before the click.
+  const runs = 'http://127.0.0.1:' + apiPort + '/api/runs'
+  const launch = await request.post(runs, {
+    data: {
+      title: '取消与恢复验证',
+      cache_scope: 'cancel-' + randomUUID(),
+      steps: Array.from({ length: 48 }, (_, i) => ({
+        key: 'probe' + i,
+        agent: 'observer',
+        label: '采样 ' + i,
+        prompt: '检查第 ' + i + ' 个时间窗',
+        deps: i === 0 ? [] : ['probe' + (i - 1)],
+      })),
+    },
+  })
+  expect(launch.status()).toBe(202)
+  const { run_id: id } = await launch.json()
+  await page.goto(liveBase + '#/trace?run=' + id)
+  const cancelled = page.waitForResponse(
+    (r) => r.url() === runs + '/' + id + '/cancel' && r.request().method() === 'POST',
+  )
   await page.getByRole('button', { name: '取消运行' }).click()
+  expect(await (await cancelled).json()).toEqual({ run_id: id, status: 'cancelled' })
   await expect(page.locator('.trace-identity')).toContainText('已取消')
   await page.reload()
   await expect(page.locator('.trace-identity')).toContainText('已取消')
+  const stored = await (await request.get(runs + '/' + id)).json()
+  expect(stored.events.at(-1).kind).toBe('run.cancelled')
 })
 
 test('本机压测生成新的三组实测和 WAL 审计', async ({ page }) => {

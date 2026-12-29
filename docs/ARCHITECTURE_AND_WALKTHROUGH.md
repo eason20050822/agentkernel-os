@@ -17,6 +17,9 @@ flowchart TB
     STEP --> EFF["Effects · 工具与模型"]
     STEP --> STORE["EventStore · 短事务"]
     STEP --> MEM["VMM · 上下文分页"]
+    POOL -->|等待共享结果| SCH
+    MEM --> IDX["TermIndex · 全文倒排"]
+    MEM --> EX["window · 单次摘录"]
     EFF --> POOL["Router 与缓存"]
     EFF --> ADP["Tools / Provider"]
     EFF --> STORE
@@ -34,6 +37,15 @@ flowchart TB
 | 一次 `Execution` | 节点、祖先集合、深度和故障配置 | 从规格重建，无需序列化协程栈 |
 
 [durable.py](../backend/kernel/durable.py) 的 `Runtime._active` 在本实例内拒绝重复执行。服务按**一个数据库对应一个调度进程**设计。SQLite 可以串行化写事务，无法协调两个独立调度器在事务外发起的模型请求。
+
+| 从图上往下查 | 源码入口 |
+| --- | --- |
+| 接入、后台监管、工作流定义 | [main.py](../backend/main.py) · [supervisor.py](../backend/supervisor.py) · [workflows.py](../backend/workflows.py) |
+| 调度、执行、外部调用 | [scheduler.py](../backend/kernel/scheduler.py) · [durable.py](../backend/kernel/durable.py) 内的 `Execution` · [effects.py](../backend/kernel/effects.py) |
+| 提交、投影、约束 | [store.py](../backend/kernel/store.py) · [journal.py](../backend/kernel/journal.py) · [schema.sql](../backend/kernel/schema.sql) |
+| 分页、全文排序、摘录 | [vmm.py](../backend/kernel/vmm.py) · [retrieval.py](../backend/kernel/retrieval.py) · [excerpt.py](../backend/kernel/excerpt.py) |
+| 同键合流与选档 | [cache.py](../backend/kernel/cache.py) · [router.py](../backend/kernel/router.py) |
+| 追踪与总览 | [telemetry.py](../backend/telemetry.py) · [fleet.py](../backend/fleet.py) · [hooks.ts](../frontend/src/hooks.ts) |
 
 ## 跑一次支付网关演练
 
@@ -121,6 +133,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS single_receipt ON events(run_id, step, kind)
 - **序号全库递增，哈希链按运行独立。** 并发运行会让某条链的序号跳跃。`prev_hash` 引用同一运行的前一条事件，首条从 64 个零开始。
 - **投影只保留指针和摘要。** 例如 `state["steps"]["mitigation"]["llm"]` 指向回执的 `seq_id`。取原文时 `EventStore.event()` 同时匹配运行 ID 和序号。`apply()` 拒绝给已完成步骤追加工作，并校验步骤输出与模型回执的摘要相同。`Runtime._drive()` 在所有节点都已提交后才写 `run.completed`。
 - **写入与回放共用一套状态转换。** `EventStore.replay()` 从空状态依次检查事件链、输入检查点、逐事件状态摘要和关联内存镜像。完整回放还核对链头、物化状态、状态名与规格摘要。传 `through=n` 会包括第 n 条事件，省略最终链头对照，全程不执行工具或模型。
+- **永久拒绝也要持久化。** `llm.failed` 的 `retryable=false` 将首条不可重试失败序号记入 `terminal_failure`。即便进程在 `run.failed` 之前消失，恢复也不会重新发送已被拒绝的请求。对于没有这个字段的旧日志，保持原来的投影和摘要。见 [test_terminal_receipt.py](../tests/test_terminal_receipt.py)。
+- **失败批次不可部分提交。** 写操作出错后，即使上层在 `edit()` 内捕获异常，已标记回滚的批次也不能把更早的改动带出事务。测试见 [test_write_batch.py](../tests/test_write_batch.py)。
 
 每次追加要编码状态并计算摘要，每次完整回放要遍历该运行的全部事件和关联快照。快照保存的是当时驻留页和归档版本引用。回放核验镜像，读取归档正文则在恢复或取页时发生。触发器拒绝普通修改和删除，哈希校验用于发现不一致，未提供独立的外部签名。事务回滚和日志损坏用例见 [test_store.py](../tests/test_store.py)。
 
@@ -198,6 +212,10 @@ flowchart TB
     S -->|缺槽| F["节点释放后重选"]
     S -->|缺令牌| W["定时唤醒后重选"]
     S -->|是| X["弹出堆顶并执行"]
+    X -->|等待且仍有挂起名额| P["parked 让出槽位"]
+    P -->|结果可用| G["按唤醒顺序等槽"]
+    G -->|不再扣令牌| Y["重新校验缓存"]
+    Y --> X
     X -->|成功| D["done 解锁后继"]
     D --> R
     X -->|失败| C["取消并等待同图其余任务"]
@@ -207,29 +225,29 @@ flowchart TB
 - `_dispatch()` 在拿到并发槽和令牌时才弹出节点。等待补充令牌期间，新来的高优先级节点能排到前面，已经运行的任务会继续执行。没有优先级老化，持续的高优先级流量可能拖慢低优先级任务。
 - [服务默认配置](../backend/config.py) 是 8 个槽、每秒 50 枚令牌、桶容量 12。每次**节点派发**扣一枚，节点内部重试沿用原槽，退避时也占槽。因此这个速率不能当成上游 HTTP 请求数或模型 token 配额。
 - `_finish()` 在成功时解锁后继。在异常路径，`Scheduler.run()` 从共享堆移除本图剩余项并等待在途兄弟任务清理，其他运行继续。跨图插队、补充令牌后重选和取消清理见 [test_scheduler.py](../tests/test_scheduler.py)。
+- `wait_shared()` 只让本调度器管理的等待者借出槽。挂起时从 `running` 移入 `parked`，保留协程栈，不执行模型、工具或数据库操作。结果发布后，`_schedule()` 先按登记顺序给 `_resuming` 中的续体分配空槽，再调度新节点。`asyncio.shield` 隔离跟随者取消。`_finish()` 区分“仍挂起”和“已取回槽”，避免重复释放。
+- 默认 `max_parked = 4 × concurrency`。本机 8 槽对应 32 个可挂起请求，基准 24 槽对应 96 个。`AK_MAX_PARKED=0` 禁止让槽，仍合并同键请求。上限已满时新等待者保留原槽。上限控制内存与公平性的折中，不承诺任意队列都无饥饿。[两个槽位的确定性测试](../tests/test_slot_lending.py) 特意把上限设为 99，100 个同键任务中只有一个访问提供方，其余 99 个挂起，独立任务在首个请求返回前完成。
 
 ## 分页与检索
 
-[Execution._prepare()](../backend/kernel/durable.py) 通过两条路径构造输入。**工具输入**从直接依赖的完成事件读取，[Tools.execute()](../backend/kernel/tools.py) 可读取预设证据、聚合每项依赖的前 90 个字符或核验依赖是否齐全。**模型上下文**只取固定的 `system` 和仍在 L1 的祖先页，按规格里的顺序拼接。并发兄弟即使先提交也不会直接进入这段文本。恢复同一步骤时，沿用首条 `step.started.payload.context`，避免换页改变重试输入。
+[Execution._prepare()](../backend/kernel/durable.py) 分开构造工具输入和模型上下文。[Tools.execute()](../backend/kernel/tools.py) 从直接依赖的完成事件读取输出，按配置取证、汇总前 90 个字符或核验完整性。模型上下文按规格顺序列出可见祖先。`recall(allowed=...)` 与 `window(order=...)` 共用这个范围，已经完成的并行兄弟不会进入检索统计或推理窗口。恢复同一步骤时沿用首条 `step.started.payload.context`。
 
 [VMM.put()](../backend/kernel/vmm.py) 将每份步骤输出写成 `step.<key>`。L1 存整页，L2 提供未驻留页的首尾摘要，L3 由 `_Archive` 保留非固定页的版本化全文。非固定页在写入时就归档，离开 L1 后无需再写一份全文。`system` 固定驻留，所有固定页加起来超过预算时写入失败。
 
 ```mermaid
 flowchart TB
-    Q["recall 查询"] --> A["BM25 排序 L1 与 L2"]
-    A --> B{"候选少于 k？"}
-    B -->|是| C["补查仍未命中的压缩页全文"]
-    C --> D["追加候选，取前 k 页"]
-    B -->|否| D
-    D -->|无结果| M["miss"]
-    D -->|已驻留| H["hit，更新访问历史"]
-    D -->|冷页| F["fault，按 L3 版本读全文"]
-    F --> I{"能装入整页？"}
+    Q["recall 查询"] --> A["首次构建全文索引，写入时增量替换"]
+    A --> B["按可见页计算 BM25，取前 k 个"]
+    B -->|无结果| M["miss"]
+    B -->|已驻留| H["hit，更新访问历史"]
+    B -->|冷页| F["fault，按 L3 版本读全文"]
+    F --> I{"整页可装入？"}
     I -->|是| E["按需淘汰，再 swap_in"]
-    I -->|否| O["保留当前工作集"]
-    E --> R["返回原文"]
-    O --> R
+    I -->|否| O["保留工作集，仍返回原页"]
+    O -->|首选为当前可见冷页| T["按可用预算摘取证据"]
+    T --> R["window 组装单次推理文本"]
     H --> R
+    E --> R
 ```
 
 ### 置换时看哪个分数
@@ -237,32 +255,36 @@ flowchart TB
 `_admit()` 先选出足够的可淘汰页，确认能装下才执行淘汰。FIFO 按载入时间，LRU 按最近访问时间。`importance` 取下式的低分页，平分时先淘汰较早载入者。
 
 ```text
-score = 0.7 × importance + 0.2 / (1 + clock - touched) + 0.1 × min(hits, 4) / 4
+value = importance + 0.08 / (1 + clock - touched) + 0.18 × min(hits, 4) / 4
+score = value / max(1, 6 × page.tokens / budget)^0.15
 ```
 
 普通写入时新页也参与重要性比较，分低时可直接留在冷层。显式召回时优先尝试装入，请求中排名更高的已选页受到保护。候选页排序最多约为 `O(F log F)`，F 为驻留页数。`importance` 控制驻留，和决定运行先后的 `priority` 各自独立。
 
-### 为什么召回正确却看不到证据
+### 召回、整页保留和推理可见怎样区分
 
-`_terms()` 先做 NFKC 归一化和大小写折叠。文档中的汉字同时按单字和相邻双字建词，连续多字查询取双字，单字查询保留单字。`_rank()` 在本轮文档集合上计算 BM25，参数为 `k1=1.2`、`b=0.75`。查询词去重，同分按页键排序。重复词有收益，文档长度参与归一化。
+[terms() 和 TermIndex.rank()](../backend/kernel/retrieval.py) 使用 NFKC 和大小写折叠。文档建单字与双字汉字索引，连续多字查询取双字，单字查询保留单字。每个 VMM 视图在首次有效查询时为当前页版本构建全文倒排索引，随后更新时替换旧词频。计算文档数、平均长度及词频文档数时只纳入可见集合。BM25 参数为 `k1=1.2` 和 `b=0.75`，查询去重，同分按页键排序。L2 摘要仍用于压缩存储，首尾之外的目标与干扰项现在能共同排序。首次建索引要读全文，跨视图重建也有成本。
 
 ```python
 from backend.kernel.vmm import VMM
 
-vm = VMM(4, "fifo")
+vm = VMM(32, "fifo")
 vm.put("system", "规则")
 vm.put("working", "现在")
 large = vm.put("big", "首" * 60 + "独特中段标记" + "末" * 60)
 assert vm.recall("中段标记") == [large]
 assert vm.context() == "规则\n现在"
 assert (vm.stats()["faults"], vm.stats()["swap_ins"]) == (1, 0)
+view = vm.window("中段标记", large)
+assert view.excerpt_key == "big" and "中段标记" in view.text
+assert "现在" not in view.text and "现在" in vm.context()
 ```
 
-查询词藏在长文中段，首尾摘要找不到，第二轮全文扫描找到了原页。该页大于可用预算，`recall()` 仍把整页交给调用者，`_prepare()` 构建上下文时只会看到实际驻留的页。因此 `recalled` 中出现页键、发生 `fault`、完成 `swap_in` 是三个不同的观察点。
+这个例子中，`recall()` 找到中段原文，记一次缺页。整页装不下，`swap_ins` 仍为零。[evidence_excerpt()](../backend/kernel/excerpt.py) 按剩余预算选取查询附近的原文。`window()` 先留固定页，再尝试取当前版本、仍可见且没有驻留的首选页摘录，最后按顺序填入装得下的普通驻留页。它不改 `context()` 或 L1。执行器记录 `memory.excerpt`，可以核对实际提交的文本和取用量。
 
-另一个边界在首轮排序。若 `k=1` 且一条同服务巡检记录已经匹配，冷页中段的准确值可能根本没机会进入第二轮。每次查询要重新分词和评分，补查可能遍历全部未命中的压缩页，补查结果排在首轮之后，不会与首轮共同重排。[独立内存实验](../backend/chaos/memory_bench.py) 因而分别统计 L1 命中、目标页与答案同时正确、检索后答案仍驻留。更多边界见 [test_vmm.py](../tests/test_vmm.py)。
+[内存独立实验](CHAOS_BENCHMARK_REPORT.md) 每种策略做 500 次探测，其中 22 次超长报告无法整页保留，22 次均在请求窗口看到答案。只有命中页键和答案才算召回正确。推理可见只说明输入中出现了答案，无法证明模型会答对。边界测试见 [索引](../tests/test_retrieval.py)、[摘录](../tests/test_excerpt.py) 和 [窗口](../tests/test_context_windows.py)。
 
-预算只约束 L1 页的[估算 token 数](../backend/kernel/tokens.py)。提示词、角色和工具证据还会进入 [Request.message](../backend/providers/base.py)，完整请求可能超过该预算。
+预算约束 L1 与单次窗口使用的估算页 token 数。拼接分隔符、提示词、角色和工具证据仍有额外开销，完整的 [Request.message](../backend/providers/base.py) 可能超过页预算。
 
 ## 语义缓存与回执的一致性
 
@@ -273,25 +295,31 @@ flowchart TB
     A{"已有本步模型回执？"}
     A -->|有| B["直接读取原回执"]
     A -->|无| C["Router.choose 选档"]
-    C --> D{"本步骤有显式模型故障？"}
+    C --> D{"显式模型故障？"}
     D -->|有| F["调用 Provider"]
-    D -->|无| E{"同一范围和版本下命中？"}
-    E -->|否| F
-    E -->|是| H["记录 cache.hit，释放路由"]
-    H --> K["llm.completed 记零费"]
-    F -->|成功| P["写入 llm.completed"]
-    P --> W["提交后写入缓存"]
-    F -->|失败| L["llm.failed 后重试或结束"]
+    D -->|无| E{"允许等待在途请求？"}
+    E -->|是| S["cache.wait · 可让槽，等待发布"]
+    S --> R["持槽后查 TTL、淘汰与写入代次"]
+    E -->|否| J{"常规已完成条目查找"}
+    R -->|同一精确键且同一代| H["cache.hit 与零费回执"]
+    R -->|失效或仅为相似请求| J
+    J -->|命中| H
+    J -->|未命中且无同键生产者| F
+    H --> K["释放路由探测名额"]
+    F -->|成功| P["先提交 llm.completed"]
+    P --> W["写缓存，唤醒等待者"]
+    F -->|失败| L["唤醒重选，按策略重试或结束"]
 ```
 
 [SemanticCache](../backend/kernel/cache.py) 在单进程内做词面近似匹配。没有向量服务。具体检查顺序如下。
 
 1. **隔离范围。** 精确键为 `(scope, version, normalized_prompt)`。`scope` 来自 `RunSpec.cache_scope`，默认 `local`。`version` 是 `[provider.version, tier, agent, context, tool_result]` 的摘要。角色、档位、上下文或工具证据变化都会阻断旧结果。不同运行默认可以共享缓存，调用方要自行区分租户范围。
-2. **精确查找。** `_normalize()` 统一全半角、大小写、部分空白和尾部标点。默认容量 256，TTL 从最近写入起算 300 秒。读取更新 LRU 顺序，不会延长有效期。
-3. **近似查找。** `_nearest()` 按最近使用顺序扫描候选，以字符三元组集合的 `2 × 交集大小 / 两集合大小之和` 评分。默认接纳区间为 `[0.9, 1)`，同分取最近使用者。不同字符串碰巧有相同三元组集合时会被拒绝。`AK_CACHE_THRESHOLD=1` 仅启用归一化精确匹配。
-4. **敏感差异。** 少于四字符或命中否定词规则的文本不做近似匹配。`_facts()` 对照有序数字、比较符和相邻单位。测试中的“请分析生产环境最近的部署错误并汇总原因”可以复用去掉“请”的版本，`24 ms` 改为 `24 s` 则不行。规则仍可能漏掉语义变化，详见 [test_cache.py](../tests/test_cache.py)。
+2. **精确命中。** `_normalize()` 处理 NFKC、空白和尾部标点。路径、代码、含汉字的标识符和大小写敏感的单位保留大小写。默认容量 256，写入后 300 秒过期。读取更新 LRU，不续期。
+3. **相似命中。** 完整指令只剥离首尾礼貌语，要求有序核心相同。`_facts()` 比较有序数字、比较符和单位。`_nearest()` 在同组内按字符三元组的 Dice 系数排序，允许区间为 `[0.70, 1)`，同分优先最近使用项。不同文本即便三元组集合完全相同也不认作近似命中。单个小写英文词另有 0.90 下限、长度差和否定词保护。`AK_CACHE_THRESHOLD=1` 可关闭近似匹配。详见 [test_cache.py](../tests/test_cache.py)。
+4. **单飞与提交。** `reserve()` 只对同一规范化精确键共享在途结果。生产者先提交模型回执，再 `publish()`。跟随者有自己的零费回执。作用域、版本和有序核心均相同，且事实与相似度门槛通过的礼貌变体可延后查找。`_warming` 只记录可以等待谁，不能提供答案。变体必须重走普通查找。等待前不登记自己为生产者，可避免两个未命中请求相互等待。
+5. **取回槽再判定。** `_expire()` 先清过期项。只有 `_entries.get(key) is result` 才算同代合流。等待期间即使原键被相同对象覆盖，新的 `_Entry` 仍属于不同写入。失效时重新检查在途请求或当前缓存，必要时重选生产者。显式模型故障绕开缓存，未成功的生产者在 `finally` 唤醒等待者。测试见 [test_singleflight.py](../tests/test_singleflight.py)。
 
-精确查找主要是字典访问，近似查找最多扫描整个缓存并做集合运算。并发冷请求可能同时发出，进程重启会清空缓存。显式注入模型故障的步骤会绕过缓存查找，按概率抽取的模型故障只在真正调用 Provider 时才有机会出现。
+精确查找主要是字典访问，近似查找最坏仍需扫描组内候选并做集合运算。跨进程没有合流，重启会清空缓存。按概率注入的模型故障只会在实际调用提供方时发生。对比让槽、合流和故障预算时，须同时看总调用、重复成功次数与费用。
 
 ## 模型路由、退避与半开熔断
 
@@ -302,7 +330,7 @@ score = min(1, 0.20 × min(d, 3) + 0.15 × min(t, 4)
              + 0.40 × min(L / 2048, 1) + 0.25 × min(H / 6, 1))
 ```
 
-得分四舍五入到六位小数，达到 0.55 优先 `strong`。支付网关示例中的 `triage` 得 0.519792，首选 `fast`，下一层 `impact` 得 0.561374，首选 `strong`。若 `strong` 的输入、输出单价均不高于 `fast` 且至少一项更低，自动路由也优先 `strong`。首选不可用时尝试另一档。手动指定 `tier` 会严格锁定这一档。
+[router.py](../backend/kernel/router.py) 根据意图修正基础分。推理类取 `max(score, 0.60 + 0.2 × score)`，工具数不超过 1 的提取类取 `min(score, 0.45)`。最终分数保留六位小数，默认达到 `0.50` 优先 `strong`。[支付网关录制](../frontend/src/data/traces/05763c5beb9f5946a38a52e97cce1f4c.json) 的 `triage` 为 0.703958，`impact` 为 0.712275，均选 `strong`。`watch` 为 0.450000，选 `fast`。若 `strong` 输入、输出单价均不高于 `fast` 且至少一项更低，自动路由也优先 `strong`。首选不可用时尝试另一档。手动指定 `tier` 会锁定这一档。
 
 ```mermaid
 flowchart TB
@@ -363,7 +391,7 @@ flowchart TB
 
 1. `fork_seq` 保存父运行的 `step.started.seq_id`。对应输入检查点等于 `replay(parent, through=fork_seq - 1)`。切点看的是当时已提交的状态，连当时正在运行的并行兄弟也必须重新调度。
 2. [ForkRequest.apply()](../backend/models.py) 保持原 DAG，按请求修改目标提示词、档位或工具结果。父运行的一次性注入列表会被清空或替换，概率故障配置和种子保留。
-3. `VMM.restore(..., namespace=子运行ID)` 只读取镜像引用的归档版本，再把对应页复制到新命名空间。父运行后来写入的页或同名新版本不会混入。代价是复制切点已有的归档内容。
+3. `VMM.restore(..., namespace=子运行ID)` 校验镜像和引用版本后，在 `SAVEPOINT vmm_copy` 保护下把已有归档页复制到新命名空间。父运行后来写入的版本不会混入。恢复非法镜像和复制失败的回滚见 [test_vmm_restore.py](../tests/test_vmm_restore.py)。
 4. 已完成输出写成子运行自己的 `step.inherited`，通过 `inherited_from` 和 `source_seq` 指回来源，新增费用为零。其余步骤重新调度，仍可在同一 `Runtime` 命中共享缓存。父子各有独立事件链和账本。
 
 在工作台比较费用时，[ForkLab.tsx](../frontend/src/views/ForkLab.tsx) 可只统计 A 从 `fork_seq` 起的事件，与 B 新产生的费用对照。若选择 A 的整条链，差额还包含 B 已继承的工作。父运行保持原样和失败运行修复见 [test_durable.py](../tests/test_durable.py)。
@@ -385,8 +413,10 @@ sequenceDiagram
     API-->>UI: SSE 消息 id 为 seq_id
     UI->>API: 合并通知后重新读取运行详情
     opt 连接中断后重连
-        UI->>API: 携带 Last-Event-ID
-        API->>DB: 取两个游标的较大值继续读
+        UI->>UI: 关闭旧流，有限退避
+        UI->>API: 重新 GET 运行详情
+        API-->>UI: 返回最新已读 head_seq
+        UI->>API: 新建 EventSource，after 取该序号
     end
     API-->>UI: 到达终态且读完链头，发送 end
     UI->>API: 关闭订阅并刷新最终详情
@@ -401,8 +431,8 @@ ORDER BY seq_id LIMIT 128;
 
 上面是便于核账的精简查询。`:after` 取 `max(after, Last-Event-ID)`，默认从 0 开始。消费端按已处理的序号续读，不能用已收到的条数代替游标。满批时立即继续，未满时约每 80 ms 检查一次，长连接约每 10 秒发一条保活注释。[重连测试](../tests/test_api.py) 覆盖跨批、全局序号跳跃和两个游标大小互换。
 
-- [hooks.ts](../frontend/src/hooks.ts) 的 `useTrace()` 把消息作为刷新通知，约 100 ms 合并一次请求。`bundle()` 每次读取完整事件并重新生成时间线，长运行要承担重复传输和计算成本。
-- [telemetry.py](../backend/telemetry.py) 的 `derive_spans()` 将步骤尝试作为父区间，工具、模型和退避作为子区间。硬中断后在恢复前最后一条已知事件处收尾，避免把停机时间记入调用。费用记在调用上，继承步骤耗时和费用均为零。
+- [hooks.ts](../frontend/src/hooks.ts) 的 `useTrace()` 把消息作为刷新通知，约 100 ms 合并一次请求。连接失败会关闭流并退避，先补读完整详情，再按已读链头另建流。5 秒看门狗处理静默卡住的连接。服务端还支持来自其他客户端的 `Last-Event-ID`。详情每次重建 spans，长运行会有重复传输开销。见 [断线测试](../frontend/e2e/reconnect.spec.ts)。
+- [telemetry.py](../backend/telemetry.py) 的 `derive_spans()` 把步骤尝试作为父区间，区分工具、推理、缓存等待和退避。硬中断后按恢复前最后一条已知事件收尾。继承步骤耗时和新增费用均为零。[Waterfall.tsx](../frontend/src/components/Waterfall.tsx) 支持 `F` 聚焦，`0` 复位，`N` / `Shift+N` 按日志顺序定位失败，按住 `Alt` 滚动缩放。见 [导航测试](../frontend/e2e/waterfall-nav.spec.ts)。
 - 总览走另一条读取路径。`useFleet()` 轮询 `/api/runtime` 和 `/api/runs`。[Fleet.sample()](../backend/fleet.py) 从全局游标增量累计，速率取最近一秒。总览的 `llm_calls` 对应 `llm.started`，压测报告中的实际模型调用数还要扣掉 `cache.hit`。
 - `GET /api/runs/{id}/verify` 做完整回放校验。`GET /api/runs/{id}/trace.json` 导出按步骤分轨、以微秒计时的 Chrome Trace。原始事件、运行详情和分支对比可含上下文、提示词与证据。区间导出省去了这些正文，仍会保留名称等元数据。核账断言见 [test_telemetry.py](../tests/test_telemetry.py)。
 
@@ -414,6 +444,7 @@ ORDER BY seq_id LIMIT 128;
 | --- | --- | --- |
 | 静态总览、追踪与预设分支 | [record()](../scripts/export_demo.py) 跑 Python 模拟器，导出 15 次运行和 3 条预设分支 | 录制时发生的事件、费用与分支结果 |
 | 静态模式修改分支参数 | 若与预设完全一致就加载录制，否则走 [projectFork()](../frontend/src/sim/fork.ts) | 假定父请求缓存已热，略去随机故障和后台排队。预览无有效事件哈希，不写入 SQLite |
+| 版本与调度对照 | [publish_comparisons.py](../scripts/publish_comparisons.py) 核对逐任务存档并生成 [tuning.json](../frontend/src/data/tuning.json) | 版本对照、调优批次和独立复测使用各自的种子与分母，不随滑块变化 |
 | 静态混沌实验室 | 初始加载已发布的基准摘要，调整参数并运行后调用 [simulateChaos()](../frontend/src/sim/chaos.ts) | 基于估算用量、分页与延迟的浏览器推演，不能据此推断本机 WAL 性能 |
 | 本机新建运行或分支 | `POST /api/runs` 或 `POST /api/runs/{id}/fork` | Python 调度、数据库提交、回放和 SSE。是否调用外部模型取决于 Provider 配置 |
 | 本机启动压测 | [Supervisor._benchmark()](../backend/supervisor.py) 在独立线程使用新的事件循环、数据库和模拟器 | 重新测量三组执行器，不会使用交互运行的模型密钥，也不会写入交互运行历史 |
@@ -449,4 +480,8 @@ npm --prefix frontend run dev
 
 ```sh
 python -m pytest -q tests/test_experiment.py tests/test_api.py tests/test_demo.py
+python -m pytest -q tests/test_singleflight.py tests/test_slot_lending.py tests/test_process_recovery.py
+python -m scripts.verify_benchmark
+python -m scripts.verify_recordings
+python -m scripts.publish_comparisons
 ```

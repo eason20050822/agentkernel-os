@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { test, expect, fits } from './fixture'
+import type published from '../src/data/tuning.json'
 import type { Benchmark, Rates } from '../src/types'
 
 const faults = {
@@ -27,6 +28,9 @@ async function download(page: Page, source: 'measured' | 'estimate') {
   const file = await pending
   expect(file.suggestedFilename()).toBe('chaos-' + source + '.json')
   const data = JSON.parse(await readFile(await file.path(), 'utf8'))
+  if (source === 'measured') {
+    expect(data).toEqual(JSON.parse(await readFile('src/data/benchmark.json', 'utf8')))
+  }
   if (source === 'estimate') {
     expect(data.source).toBe('browser simulation')
     expect(data.limitations).toMatch(/Memory benchmark excluded/i)
@@ -150,6 +154,27 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: '混沌实验室' })).toBeVisible()
   await expect(button(page, '标准')).toHaveAttribute('aria-pressed', 'true')
 })
+
+for (const width of [375, 1440]) {
+  test('公开调优数据与归档一致 ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 900 })
+    const evidence = page.getByRole('region', { name: '版本与调度对照' })
+    const tuning: typeof published = JSON.parse(await readFile('src/data/tuning.json', 'utf8'))
+    const values = [tuning.standard, tuning.tuning, tuning.holdout]
+    await expect(evidence.locator('dd')).toHaveText(
+      values.flatMap((row) => [
+        elapsed(row.success_p95.baseline).replace(' s', '') + ' → ' + elapsed(row.success_p95.candidate),
+        row.success_p95.median_delta_pct.toFixed(1) + '%',
+        row.llm_calls.baseline + ' → ' + row.llm_calls.candidate,
+        '$' + row.cost_usd.baseline.toFixed(4) + ' → $' + row.cost_usd.candidate.toFixed(4),
+      ]),
+    )
+    await expect(evidence).toContainText('模型调用共 ' + tuning.holdout.duplicate_llm + ' 次')
+    await page.evaluate(() => document.fonts.ready)
+    await fits(page)
+    expect(await evidence.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  })
+}
 
 test('实测导出与三组账本、架构图及独立内存对照一致', async ({ page }) => {
   const data = await download(page, 'measured')
