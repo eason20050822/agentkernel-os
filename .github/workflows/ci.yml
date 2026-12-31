@@ -48,6 +48,7 @@ jobs:
           python -m scripts.batch_outbox --check
           python -m scripts.replicate_outbox --check
           python -m scripts.gateway_failover --check
+          python -m scripts.local_restore --check
           python -m scripts.run_study_v3 --check
 
   frontend:
