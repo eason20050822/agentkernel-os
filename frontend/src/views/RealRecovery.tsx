@@ -179,7 +179,7 @@ export default function RealRecovery({ compact = false }: { compact?: boolean })
             </h2>
             <a
               className="text-link"
-              href={source + 'docs/REAL_LLM_RECOVERY_REPORT.md'}
+              href={source + 'docs/REAL_LLM_RECOVERY_REPORT.md#study-v2'}
               target="_blank"
               rel="noreferrer"
             >
@@ -226,7 +226,11 @@ export default function RealRecovery({ compact = false }: { compact?: boolean })
           <Receipts />
           <p className="proof-note">
             第 4 步的工具回执已提交，模型请求尚未发出。父进程用 {kill.method} 终止 Worker {kill.pid}
-            ，新进程 {resume.pid} 从 WAL 恢复。若上游已执行而回执尚未提交，仍需下游幂等或对账。
+            ，新进程 {resume.pid} 从 WAL 恢复。另一个窗口见
+            <a className="ink-mint underline" href="#/outbox">
+              网关已扣账、本地缺回执的强杀对照
+            </a>
+            。
           </p>
         </section>
         <div className="proof-pair">

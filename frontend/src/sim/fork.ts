@@ -431,6 +431,11 @@ export function projectFork(parent: Trace, request: ForkRequest): Trace {
   )
   const cut = starts.get(request.step)?.seq_id
   if (!cut) throw new Error('所选步骤没有输入检查点')
+  for (const step of spec.steps) {
+    if (!step.side_effect) continue
+    const done = originals.get(step.key)
+    if (!done || done.seq_id >= cut) throw new Error('此检查点会重新执行外部写操作')
+  }
   const target = spec.steps.find((s) => s.key === request.step)!
   const prompt =
     target.prompt !== parent.spec.steps.find((s) => s.key === request.step)?.prompt

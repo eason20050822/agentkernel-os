@@ -24,6 +24,9 @@ FRONTEND = ROOT / "frontend"
 DIST = FRONTEND / "dist"
 HOST = "127.0.0.1"
 MIN_PYTHON = (3, 10)
+# The console imports these files from outside frontend/. They must participate
+# in cache invalidation and keep their original relative paths in staged builds.
+PUBLIC_ARCHIVES = ("real_llm_recovery.json", "real_llm_outbox.json", "outbox_results.json")
 
 
 def arguments(argv: list[str]) -> argparse.Namespace:
@@ -81,6 +84,7 @@ def web_inputs() -> list[Path]:
     ]
     for folder in ("public", "src", "e2e"):
         sources.extend(files_in(FRONTEND / folder))
+    sources.extend(ROOT / "backend/chaos" / name for name in PUBLIC_ARCHIVES)
     return sources
 
 
@@ -102,13 +106,13 @@ def build_web() -> None:
         return
 
     # Vite treats a literal '#' in absolute filenames as a URL fragment. Stage just the
-    # public frontend sources, never .env, under a clean temporary root in that case.
+    # public sources and explicitly listed archives, never the entire backend.
     staged = "#" in str(FRONTEND)
     with tempfile.TemporaryDirectory(prefix="ak-build-") if staged else nullcontext() as temp:
-        work = Path(temp) if temp else FRONTEND
+        work = Path(temp) / "frontend" if temp else FRONTEND
         if temp:
             for source in inputs:
-                target = work / source.relative_to(FRONTEND)
+                target = Path(temp) / source.relative_to(ROOT)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
         deps = work / "node_modules" / ".agentkernel-deps"

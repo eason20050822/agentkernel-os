@@ -27,6 +27,7 @@ export const statusText: Record<Status, string> = {
   failed: '失败',
   crashed: '已中断',
   cancelled: '已取消',
+  AMBIGUOUS_SIDE_EFFECT: '副作用待裁决',
 }
 export const faultText: Record<Fault, string> = {
   rate_limit: '429 限流',

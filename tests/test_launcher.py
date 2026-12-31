@@ -31,6 +31,12 @@ def test_cached_build_and_recovery(tmp_path, monkeypatch, staged):
     lock.write_text("{}")
     (web / "package.json").write_text("{}")
     (web / ".env").write_text("LOCAL_ONLY=private")
+    data = tmp_path / "backend/chaos"
+    data.mkdir(parents=True)
+    for name in serve.PUBLIC_ARCHIVES:
+        (data / name).write_text("{}")
+    (data / "private.json").write_text("not a public archive")
+    (data / "bank.db").touch()
     source = web / "src/app.ts"
     source.write_text("export {}")
     monkeypatch.setattr(serve, "ROOT", tmp_path)
@@ -50,6 +56,10 @@ def test_cached_build_and_recovery(tmp_path, monkeypatch, staged):
                 assert "#" not in str(cwd)
                 assert (cwd / "src/app.ts").is_file()
                 assert not (cwd / ".env").exists()
+                staged_data = cwd.parent / "backend/chaos"
+                assert {p.name for p in staged_data.iterdir()} == set(serve.PUBLIC_ARCHIVES)
+                for name in serve.PUBLIC_ARCHIVES:
+                    assert (staged_data / name).read_bytes() == (data / name).read_bytes()
             calls.append("npm ci")
             vite = cwd / "node_modules/vite/bin/vite.js"
             vite.parent.mkdir(parents=True, exist_ok=True)
@@ -71,6 +81,16 @@ def test_cached_build_and_recovery(tmp_path, monkeypatch, staged):
     # A staged build only retains dist. The temporary node_modules tree is removed.
     expected_rebuild = ["npm ci", "build"] if staged else ["build"]
     assert calls == expected_rebuild
+    for name in serve.PUBLIC_ARCHIVES:
+        calls.clear()
+        (data / name).write_text('{"case":1}')
+        serve.build_web()
+        serve.build_web()
+        assert calls == expected_rebuild
+    calls.clear()
+    (data / "private.json").write_text("changed")
+    serve.build_web()
+    assert not calls
     calls.clear()
     (web / "dist/console.js").write_text("damaged")
     serve.build_web()
@@ -82,6 +102,19 @@ def test_cached_build_and_recovery(tmp_path, monkeypatch, staged):
     serve.install_python()
     serve.build_web()
     assert calls == ["pip", "npm ci", "build"]
+
+
+def test_launcher_tracks_every_external_archive_imported_by_the_console():
+    import re
+
+    imports = {
+        name
+        for folder in ("src", "e2e")
+        for source in (serve.FRONTEND / folder).rglob("*.ts*")
+        for name in re.findall(r"backend/chaos/([a-z_]+\.json)", source.read_text(encoding="utf8"))
+    }
+    assert imports == set(serve.PUBLIC_ARCHIVES)
+    assert all((serve.ROOT / "backend/chaos" / name).is_file() for name in imports)
 
 
 def test_busy_web_port_preserves_existing_listener(tmp_path, monkeypatch):

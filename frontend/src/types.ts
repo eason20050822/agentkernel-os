@@ -4,8 +4,10 @@ export type Policy = 'fifo' | 'lru' | 'importance'
 export type Fault = 'rate_limit' | 'timeout' | 'malformed_json' | 'tool_crash' | 'worker_kill'
 export type Rates = Record<Fault, number>
 export type Scenario = 'gateway' | 'inference' | 'warehouse'
-export type Status = 'pending' | 'running' | 'crashed' | 'completed' | 'failed' | 'cancelled'
-export type View = 'overview' | 'trace' | 'fork' | 'chaos'
+export type Status =
+  'pending' | 'running' | 'crashed' | 'completed' | 'failed' | 'cancelled' | 'AMBIGUOUS_SIDE_EFFECT'
+export type View = 'overview' | 'trace' | 'fork' | 'chaos' | 'outbox'
+export type SideEffect = 'idempotent' | 'queryable' | 'non_idempotent'
 export type Mode = 'replay' | 'live'
 
 export interface Step {
@@ -15,7 +17,8 @@ export interface Step {
   deps: string[]
   prompt: string
   priority: number
-  tool: 'read' | 'verify' | 'aggregate' | null
+  tool: 'read' | 'verify' | 'aggregate' | 'payment' | 'external' | null
+  side_effect?: SideEffect
   evidence: string
   tool_result: string | null
   tier: Tier | null
@@ -134,7 +137,23 @@ export interface Span {
 export interface RunState extends Usage {
   status: Status
   recoveries: number
-  steps: Record<string, { start?: number; completed?: number; tool?: number; llm?: number }>
+  stop_after_review?: { terminal: 'run.cancelled' | 'run.failed' }
+  steps: Record<
+    string,
+    {
+      start?: number
+      completed?: number
+      tool?: number
+      llm?: number
+      outbox?: {
+        phase: string
+        policy: SideEffect
+        fencing_token: number
+        idempotency_key: string
+        request_hash: string
+      }
+    }
+  >
 }
 
 export interface Trace extends RunSummary {

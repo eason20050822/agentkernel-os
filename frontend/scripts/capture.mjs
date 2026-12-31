@@ -19,6 +19,7 @@ try {
     fork: 'fork',
     chaos: 'chaos',
     'real-llm': 'chaos?evidence=7b',
+    outbox: 'outbox',
     mobile: 'trace',
   })) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue
@@ -47,6 +48,10 @@ try {
     if (view === 'trace') await page.getByRole('region', { name: '执行时间线' }).waitFor()
     if (view === 'chaos') await expect(page.locator('.bench-ledger tbody tr')).toHaveCount(3)
     if (name === 'real-llm') await expect(page.locator('.proof-steps li')).toHaveCount(6)
+    if (name === 'outbox') {
+      await expect(page.locator('.ob-account')).toHaveCount(2)
+      await expect(page.locator('.ob-rounds')).toBeVisible()
+    }
     await page.evaluate(async () => {
       await document.fonts.ready
       window.scrollTo(0, 0)

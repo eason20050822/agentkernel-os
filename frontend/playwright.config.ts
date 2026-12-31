@@ -1,12 +1,10 @@
 import { defineConfig } from '@playwright/test'
-import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { executable } from './e2e/python'
 
 const web = Number(process.env.AK_WEB_PORT || 4187)
 const api = Number(process.env.AK_API_PORT || 8117)
 const supplied = process.env.AK_E2E_BASE
-const python = process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python'
-const executable = process.env.AK_PYTHON || (existsSync(python) ? resolve(python) : 'python')
 const engines = process.env.AK_ALL_BROWSERS
   ? (['chromium', 'firefox', 'webkit'] as const)
   : (['chromium'] as const)

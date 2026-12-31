@@ -76,9 +76,13 @@ export function startBenchmark(rates: Rates) {
 }
 
 export function downloadJSON(data: unknown, filename: string) {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-  )
+  downloadJSONText(JSON.stringify(data, null, 2), filename)
+}
+
+// Export the archived numeric representation verbatim. Re-serializing a Python
+// event with duration_ms=0.0 as 0 changes its journal digest.
+export function downloadJSONText(content: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
   a.download = filename

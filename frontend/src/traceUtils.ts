@@ -1,6 +1,17 @@
 import type { JournalEvent, Trace } from './types'
 
 export const finalStatus = (trace: Trace) => ['completed', 'failed', 'cancelled'].includes(trace.status)
+// Mirror EventStore.fork. The snapshot immediately before this start must
+// already contain every write, including independent in-flight siblings.
+export function safeCheckpoint(trace: Trace, step: string): boolean {
+  const start = trace.state.steps[step]?.start
+  if (!start) return false
+  return trace.spec.steps.every((node) => {
+    if (!node.side_effect) return true
+    const done = trace.state.steps[node.key]?.completed
+    return done !== undefined && done < start
+  })
+}
 export const spanDuration = (trace: Trace, step: string) =>
   trace.spans
     .filter((s) => s.kind === 'step' && s.step === step)
@@ -35,7 +46,8 @@ export const charge = (trace: Trace, key: string) =>
     { cost_nano: 0, tokens: 0 },
   )
 export const isIssue = (e: JournalEvent) =>
-  /\.(failed|killed|crashed|recovered|resumed|open)$/.test(e.kind) || e.kind === 'retry.scheduled'
+  /\.(failed|killed|crashed|recovered|resumed|open|suspended)$/.test(e.kind) ||
+  ['retry.scheduled', 'AMBIGUOUS_SIDE_EFFECT'].includes(e.kind)
 
 export function chromeTrace(trace: Trace) {
   const lane = new Map(trace.spec.steps.map((step, i) => [step.key, i + 1]))

@@ -12,6 +12,7 @@ import {
   Plus,
   RadioTower,
   ServerOff,
+  ShieldCheck,
   Workflow,
 } from 'lucide-react'
 import { github, localHost } from './data'
@@ -24,12 +25,14 @@ import './shell.css'
 const TraceView = lazy(() => import('./views/TraceView').then((m) => ({ default: m.TraceView })))
 const ForkLab = lazy(() => import('./views/ForkLab').then((m) => ({ default: m.ForkLab })))
 const ChaosLab = lazy(() => import('./views/ChaosLab').then((m) => ({ default: m.ChaosLab })))
+const OutboxLab = lazy(() => import('./views/OutboxLab'))
 
 const tabs = [
   { key: 'overview', title: '内核总览', icon: LayoutDashboard },
   { key: 'trace', title: '执行追踪', icon: ChartNoAxesGantt },
   { key: 'fork', title: '时间旅行', icon: GitFork },
   { key: 'chaos', title: '混沌实验室', icon: FlaskConical },
+  { key: 'outbox', title: '副作用围栏', icon: ShieldCheck },
 ] as const
 type Dialog = 'mode' | 'pick' | 'help' | 'start' | null
 
@@ -160,7 +163,8 @@ export default function App() {
             <Overview mode={mode} fleet={fleet} time={time} onStart={start} />
           )}
           {view === 'chaos' && <ChaosLab mode={mode} showEvidence={route.evidence} />}
-          {view !== 'chaos' && !fleet && !failed && (
+          {view === 'outbox' && <OutboxLab query={route.query} />}
+          {view !== 'chaos' && view !== 'outbox' && !fleet && !failed && (
             <div className="empty">
               <LoaderCircle className="spin" />
               正在连接本机内核
@@ -212,13 +216,15 @@ export default function App() {
       <footer className="layout page-foot">
         <span>
           AgentKernel OS <b>·</b>{' '}
-          {route.evidence
-            ? '本机 7B 推理归档'
-            : mode === 'replay'
-              ? '模拟器实测回放'
-              : fleet?.provider.startsWith('sim')
-                ? '本机模拟器'
-                : '本机服务'}
+          {view === 'outbox'
+            ? '7B 强杀与沙箱账本归档'
+            : route.evidence
+              ? '本机 7B 推理归档'
+              : mode === 'replay'
+                ? '模拟器实测回放'
+                : fleet?.provider.startsWith('sim')
+                  ? '本机模拟器'
+                  : '本机服务'}
         </span>
         <button onClick={() => go('chaos')}>基准与方法</button>
       </footer>

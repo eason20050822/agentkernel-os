@@ -19,6 +19,7 @@ const ready = {
   fork: '.fork-input textarea',
   chaos: '.bench-ledger tbody tr:nth-child(3)',
   'chaos?evidence=7b': '.proof-steps .retained',
+  outbox: '.ob-rounds',
 }
 
 function counts(items, key) {
@@ -87,6 +88,39 @@ async function audit(page, route, report) {
 
   await scan(route)
   await hover(route + '/primary-hover', '.btn.primary')
+  if (route === 'outbox') {
+    await button('不可查且不幂等').press('Enter')
+    await expect(page.locator('#ob-explainer')).toContainText('AMBIGUOUS_SIDE_EFFECT')
+    await focusCheck('switch upstream capability', '.ob-policies button[aria-pressed=true]')
+    await page.locator('.ob-audit summary').press('Enter')
+    await scan('outbox/manual-review', '.ob-study')
+    await page.locator('.ob-select select').selectOption('ZOMBIE_STALE_WRITE')
+    await button('v3 − Retry').press('Enter')
+    await page.locator('.ob-paired summary').press('Enter')
+    await page.locator('.ob-method summary').press('Enter')
+    await scan('outbox/paired-cohorts', '.ob-grid')
+    const slider = page.getByRole('slider', { name: '查看配对轮次' })
+    await slider.press('Home')
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveValue('1')
+    await focusCheck('inspect a paired round', '.ob-plot input')
+    await page.locator('.ob-race summary').press('Enter')
+    await button('旧回执抢先').press('Enter')
+    await focusCheck('inspect a stale receipt', '.ob-race button[aria-pressed=true]')
+    await button('放大小差值').press('Enter')
+    await focusCheck('toggle symmetric log', '.ob-zoom')
+    await expect(button('放大小差值')).toHaveAttribute('aria-pressed', 'true')
+    await scan('outbox/rounds', '.ob-rounds')
+    await button('支持幂等').press('Enter')
+    await expect(button('支持幂等')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.ob-flow')).toContainText('REPLAY')
+    const step = page.locator('.ob-flow button').nth(1)
+    await step.press('Enter')
+    await expect(step).toBeFocused()
+    await expect(step).toHaveAttribute('aria-pressed', 'true')
+    await focusCheck('inspect cut', '.ob-flow button[aria-pressed=true]')
+    await scan('outbox/ledger-barrier', '.ob-study')
+  }
   if (route === 'overview') {
     await key('Tab')
     if (await focusCheck('first Tab', '.skip-to')) {

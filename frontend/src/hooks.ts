@@ -7,10 +7,12 @@ export type Navigate = (view: View, run?: string, step?: string, seq?: number) =
 
 function routeFromHash() {
   const [key, query] = location.hash.replace(/^#\/?/, '').split('?')
-  const view: View = key === 'trace' || key === 'fork' || key === 'chaos' ? key : 'overview'
+  const view: View =
+    key === 'trace' || key === 'fork' || key === 'chaos' || key === 'outbox' ? key : 'overview'
   const search = new URLSearchParams(query)
   return {
     view,
+    query: query ?? '',
     evidence: view === 'chaos' && search.get('evidence') === '7b',
     run: search.get('run') ?? '',
     step: search.get('step') ?? '',
@@ -173,7 +175,11 @@ export function useTrace(mode: Mode, id: string) {
         setReconnecting(false)
         failures = 0
         if (mode === 'replay' || finalStatus(data)) stop()
-        else follow(data.head_seq)
+        else if (data.status === 'AMBIGUOUS_SIDE_EFFECT') {
+          // A held run ends its stream but it can resume after local review.
+          closeStream()
+          schedule(5000)
+        } else follow(data.head_seq)
       } catch (e) {
         if (stopped) return
         const permanent = e instanceof ApiError && e.status < 500 && ![408, 429].includes(e.status)

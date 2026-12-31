@@ -16,7 +16,7 @@ import {
 import { downloadJSON, readTrace, recording, startFork } from '../data'
 import { duration, faultText, integer, money, statusText, tokens } from '../format'
 import { go, useTrace } from '../hooks'
-import { charge, finalOutput, finalStatus, outputOf, spanDuration } from '../traceUtils'
+import { charge, finalOutput, finalStatus, outputOf, safeCheckpoint, spanDuration } from '../traceUtils'
 import { RunButton } from '../components/Session'
 import { projectFork } from '../sim/fork'
 import { diffText } from '../diff'
@@ -44,25 +44,30 @@ function PathList({ trace, selected }: { trace: Trace; selected: Step }) {
           <History />
           输入检查点
         </h2>
-        <span className="tag">{Object.values(trace.state.steps).filter((s) => s.start).length}</span>
+        <span className="tag">
+          {trace.spec.steps.filter((s) => safeCheckpoint(trace, s.key)).length}
+        </span>
       </header>
       <div className="fork-history-buttons">
         {trace.spec.steps.map((item, i) => {
           const state = trace.state.steps[item.key]
           const active = selected.key === item.key
+          const safe = safeCheckpoint(trace, item.key)
           return (
             <button
               type="button"
               key={item.key}
               aria-pressed={active}
               onClick={() => go('fork', trace.run_id, item.key)}
-              disabled={!state?.start}
+              disabled={!safe}
               title={
-                state?.start
-                  ? 'CP #' + state.start
-                  : state?.completed
-                    ? '继承的步骤没有独立检查点'
-                    : '此步骤尚未调度'
+                state?.start && !safe
+                  ? '此处会重新执行外部写操作'
+                  : state?.start
+                    ? 'CP #' + state.start
+                    : state?.completed
+                      ? '继承的步骤没有独立检查点'
+                      : '此步骤尚未调度'
               }
             >
               <span className="fork-number">{String(i + 1).padStart(2, '0')}</span>
@@ -86,7 +91,7 @@ function PathList({ trace, selected }: { trace: Trace; selected: Step }) {
           onChange={(e) => go('fork', trace.run_id, e.target.value)}
         >
           {trace.spec.steps.map((item) => (
-            <option key={item.key} value={item.key} disabled={!trace.state.steps[item.key]?.start}>
+            <option key={item.key} value={item.key} disabled={!safeCheckpoint(trace, item.key)}>
               {item.label} · #{trace.state.steps[item.key]?.start ?? '—'}
             </option>
           ))}
@@ -552,7 +557,7 @@ function Editor({ trace, step, mode }: { trace: Trace; step: Step; mode: Mode })
 }
 
 export function ForkLab({ mode, trace, step, onPick }: Props) {
-  const available = trace.spec.steps.filter((s) => trace.state.steps[s.key]?.start)
+  const available = trace.spec.steps.filter((s) => safeCheckpoint(trace, s.key))
   const selected = available.find((s) => s.key === step) ?? available.at(-1)
   return (
     <>
@@ -573,7 +578,11 @@ export function ForkLab({ mode, trace, step, onPick }: Props) {
         <div className="panel empty">
           <GitFork />
           <strong>暂无可用的输入检查点</strong>
-          <p>任务结束后即可选择已调度的步骤。</p>
+          <p>
+            {trace.spec.steps.some((s) => s.side_effect)
+              ? '仅允许从全部外部写操作已完成的检查点分叉。待裁决任务须先核实回执。'
+              : '任务结束后即可选择已调度的步骤。'}
+          </p>
           <button className="btn" onClick={onPick}>
             切换任务
           </button>

@@ -277,6 +277,11 @@ export function Help({ mode, onClose }: { mode: Mode; onClose: () => void }) {
           在混沌实验室打开「真实 7B
           强杀续传实证」，点击第四步对照原文和分叉。这里使用固定归档，不会向模型发请求。
         </p>
+        <p>
+          <strong>05 · 核对网关账本</strong>
+          <br />
+          在「副作用围栏」切换三种上游能力。先看进程被杀时的本地回执，再对照恢复后的入账次数和待裁决队列。
+        </p>
         <div className="modal-foot">
           <a
             className="btn"

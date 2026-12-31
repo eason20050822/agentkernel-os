@@ -1,3 +1,53 @@
+.trace-review {
+  padding: 14px 18px;
+  border-inline-start: 3px solid var(--amber);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.trace-review header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.trace-review h2 {
+  color: var(--amber);
+  font-size: 15px;
+}
+.trace-review .text-link {
+  min-height: 32px;
+}
+.trace-review strong {
+  color: var(--amber);
+}
+.review-items {
+  max-height: 280px;
+  overflow: auto;
+  color: var(--muted);
+}
+.review-items details {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.review-items summary {
+  cursor: pointer;
+  padding: 10px 4px 5px;
+  color: var(--text);
+}
+.review-items summary span {
+  display: inline-block;
+  margin-left: 12px;
+  color: var(--amber);
+}
+.review-items code {
+  font: 12px/1.6 var(--mono);
+  display: block;
+  margin-bottom: 4px;
+  user-select: all;
+  color: var(--text);
+}
 .trace-summary,
 .trace-identity,
 .trace-values,

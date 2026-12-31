@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  ArrowUpRight,
   ChartNoAxesGantt,
   Check,
   ChevronRight,
@@ -11,7 +12,7 @@ import {
   OctagonX,
   ScrollText,
 } from 'lucide-react'
-import { api, downloadJSON } from '../data'
+import { api, downloadJSON, github } from '../data'
 import { duration, integer, money, statusText, timeOf, tokens } from '../format'
 import { go } from '../hooks'
 import {
@@ -22,6 +23,7 @@ import {
   finalStatus,
   isIssue,
   outputOf,
+  safeCheckpoint,
 } from '../traceUtils'
 import { DagGraph } from '../components/DagGraph'
 import { RunButton } from '../components/Session'
@@ -129,7 +131,7 @@ function Inspector({
         </h2>
         <button
           className="btn compact"
-          disabled={!state?.start || !finalStatus(trace)}
+          disabled={!safeCheckpoint(trace, selected) || !finalStatus(trace)}
           onClick={() => go('fork', trace.run_id, selected)}
         >
           <GitFork />
@@ -172,12 +174,60 @@ function Inspector({
   )
 }
 
+function ReviewQueue({ trace }: { trace: Trace }) {
+  const held = trace.spec.steps.flatMap((step) => {
+    const item = trace.state.steps[step.key]?.outbox
+    return item?.phase === 'AMBIGUOUS_SIDE_EFFECT' ? [{ step, item }] : []
+  })
+  const stop = trace.state.stop_after_review?.terminal
+  return (
+    <section className="panel trace-review" aria-label="待裁决的外部操作">
+      <header>
+        <h2>{held.length} 项外部操作待核实</h2>
+        <a
+          className="text-link"
+          href={github + '/blob/main/examples/README.md#outbox'}
+          target="_blank"
+          rel="noreferrer"
+        >
+          本机裁决步骤 <ArrowUpRight size={14} />
+        </a>
+      </header>
+      <p role="status">
+        下游已暂停。请先核对上游原始流水，再从本机队列读取最新代次并登记裁决。
+        {stop && (
+          <strong>
+            {stop === 'run.cancelled' ? '已请求取消' : '任务已失败'}，确认回执后仍不会恢复运行。
+          </strong>
+        )}
+      </p>
+      <div className="review-items">
+        {held.map(({ step, item }) => (
+          <details key={step.key}>
+            <summary>
+              {step.label} · {step.key}
+              <span>
+                裁决代次{' '}
+                {Number.isSafeInteger(item.fencing_token) ? '#' + item.fencing_token : '请在本机查阅'}
+              </span>
+            </summary>
+            工具契约 <code>{item.policy}</code>
+            操作键 <code>{item.idempotency_key}</code>
+            请求摘要 <code>{item.request_hash}</code>
+          </details>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function TraceView({ mode, trace, step, seq, onPick }: Props) {
   const [map, setMap] = useState(false)
   const [exportOpen, setExport] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const stopped = finalStatus(trace)
+  const held = trace.status === 'AMBIGUOUS_SIDE_EFFECT'
   const explicit = trace.events.find((e) => e.seq_id === seq)
   const fallback =
     eventStep(trace, explicit) ||
@@ -224,11 +274,16 @@ export function TraceView({ mode, trace, step, seq, onPick }: Props) {
           >
             <Download />
           </button>
-          {stopped ? (
+          {held ? (
+            <a className="btn" href="#/outbox?policy=non_idempotent">
+              查看挂起示例
+            </a>
+          ) : stopped ? (
             <button
               className="btn primary"
+              disabled={!trace.spec.steps.some((s) => safeCheckpoint(trace, s.key))}
               onClick={() =>
-                go('fork', trace.run_id, trace.state.steps[selected]?.start ? selected : undefined)
+                go('fork', trace.run_id, safeCheckpoint(trace, selected) ? selected : undefined)
               }
             >
               <GitFork />
@@ -250,6 +305,7 @@ export function TraceView({ mode, trace, step, seq, onPick }: Props) {
             {error}
           </div>
         )}
+        {held && <ReviewQueue trace={trace} />}
         <section className="panel trace-summary">
           <div className="trace-identity">
             <span className={'tag ' + (trace.status === 'completed' ? 'mint' : 'amber')}>
