@@ -14,6 +14,7 @@ import lzma
 import platform
 import shutil
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,7 +31,7 @@ from backend.chaos.outbox_bench import (
     seeds,
 )
 from backend.chaos.outbox_metrics import measure
-from backend.chaos.windows import NO_SEND, ZOMBIE
+from backend.chaos.windows import NO_SEND, ZOMBIE, Arm
 from backend.kernel.journal import encode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,12 +86,26 @@ def sources() -> dict:
     }
 
 
-async def collect(folder: Path) -> Path:
+@dataclass(frozen=True)
+class StudyPlan:
+    """Both collection and independent replay must follow the same fixed ordering."""
+
+    filename: str
+    design: dict
+    rounds: dict[int, list[tuple[str, tuple[Arm, ...]]]]
+
+
+def primary_plan() -> StudyPlan:
+    return StudyPlan(RAW.name, DESIGN, {seed: schedule(seed) for seed in seeds()})
+
+
+async def collect(folder: Path, plan: StudyPlan | None = None) -> Path:
     """Persist each completed cohort before checking it. Never discard a slow seed."""
+    plan = plan or primary_plan()
     await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=False)
-    partial = folder / (RAW.name + ".partial")
+    partial = folder / (plan.filename + ".partial")
     header = {
-        "design": DESIGN,
+        "design": plan.design,
         "started_utc": utc(),
         "host": {
             "os": platform.system(),
@@ -101,8 +116,8 @@ async def collect(folder: Path) -> Path:
     }
     with lzma.open(partial, "wt", encoding="utf8", newline="\n", preset=4) as archive:
         archive.write(encode(header) + "\n")
-        for number, seed in enumerate(seeds(), 1):
-            for cohort, arms in schedule(seed):
+        for number, (seed, groups) in enumerate(plan.rounds.items(), 1):
+            for cohort, arms in groups:
                 results = []
                 for arm in arms:
                     record = await run_arm(seed, cohort, arm)
@@ -111,15 +126,17 @@ async def collect(folder: Path) -> Path:
                     results.append(
                         f"{arm}={metrics['duplicates']}d/{metrics['held']}h/{metrics['decision_p95_us']}us"
                     )
-                print(f"{number}/{REPEATS} {seed} {cohort} {' '.join(results)}", flush=True)
+                print(
+                    f"{number}/{len(plan.rounds)} {seed} {cohort} {' '.join(results)}", flush=True
+                )
         require(header["sources"] == sources(), "collection code changed mid-run")
         archive.write(encode({"finished_utc": utc()}) + "\n")
-    raw = folder / RAW.name
+    raw = folder / plan.filename
     partial.replace(raw)
     return raw
 
 
-def reconstruct(path: Path) -> dict:
+def reconstruct(path: Path, plan: StudyPlan | None = None) -> dict:
     from scripts.outbox_stats import (
         aggregate,
         batch_origin_ms,
@@ -133,14 +150,17 @@ def reconstruct(path: Path) -> dict:
         require(line.endswith(b"\n"), "truncated or oversized record")
         return json.loads(line)
 
-    measurements = {c: {a: [] for a in ARMS} for c in COHORTS}
-    batch_times = {c: {a: [] for a in ARMS} for c in COHORTS}
+    plan = plan or primary_plan()
+    design, order = plan.design, list(plan.rounds)
+    cohorts = design["cohorts"]
+    measurements = {c: {a: [] for a in ARMS} for c in cohorts}
+    batch_times = {c: {a: [] for a in ARMS} for c in cohorts}
     races: dict[int, dict] = {}
     with lzma.open(path, "rb") as archive:
         header = read(archive)
-        require(header["design"] == DESIGN, "unexpected outbox study design")
-        for seed in seeds():
-            for cohort, arms in schedule(seed):
+        require(header["design"] == design, "unexpected outbox study design")
+        for seed, groups in plan.rounds.items():
+            for cohort, arms in groups:
                 for arm in arms:
                     row = read(archive)
                     require(
@@ -158,25 +178,26 @@ def reconstruct(path: Path) -> dict:
             < datetime.fromisoformat(footer["finished_utc"]),
             "invalid collection interval",
         )
-    result = aggregate(measurements, DESIGN, batch_times=batch_times)
+    result = aggregate(measurements, design, batch_times=batch_times)
     # Display the same two ordinal orders in every round. Never select by magnitude.
-    result[ZOMBIE]["races"] = [races[s] for s in sorted(races)]
+    if ZOMBIE in cohorts:
+        result[ZOMBIE]["races"] = [races[s] for s in sorted(races)]
     # Retrospective diagnostic. No observations are removed from the primary estimates.
     for group, rows in measurements.items():
         metric = "decision_p95_us" if group == NO_SEND else "p95_us"
-        result[group]["rounds"] = round_series(rows, seeds(), metric)
-        if REPEATS > 1:
+        result[group]["rounds"] = round_series(rows, order, metric)
+        if len(order) > 1:
             result[group]["sensitivity"] = influence(
                 {
                     seed: (a[metric] / 1000, b[metric] / 1000)
-                    for seed, a, b in zip(seeds(), rows["v2"], rows["v3"], strict=True)
+                    for seed, a, b in zip(order, rows["v2"], rows["v3"], strict=True)
                 }
             )
     return {
         **header,
         **footer,
         "raw_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "tasks_total": TASKS * len(ARMS) * len(COHORTS) * REPEATS,
+        "tasks_total": design["tasks"] * len(ARMS) * len(cohorts) * len(order),
         "cohorts": result,
     }
 

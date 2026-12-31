@@ -34,6 +34,25 @@ def test_each_arm_order_at_each_cohort_position_twice():
     assert p95(list(range(1, 101))) == 95 and p95([]) is None
 
 
+def test_latency_replication_is_disjoint_and_balanced():
+    from scripts.benchmark_outbox import primary_plan
+    from scripts.replicate_outbox import GROUPS, plan
+
+    original, check = primary_plan(), plan()
+    start = FIRST_SEED + REPEATS
+    assert sorted(check.rounds) == list(range(start, start + REPEATS))
+    assert check.filename != original.filename and not original.rounds.keys() & check.rounds.keys()
+    assert check.design == {**original.design, "first_seed": start, "cohorts": list(GROUPS)}
+    for group in GROUPS:
+        counts = Counter(
+            (i, arms)
+            for rows in check.rounds.values()
+            for i, (name, arms) in enumerate(rows)
+            if name == group
+        )
+        assert len(counts) == 18 and set(counts.values()) == {4}
+
+
 @pytest.mark.parametrize("cohort", COHORTS)
 async def test_matched_experiment_measures_real_ledger_not_success_flags(cohort):
     size = 16
@@ -203,3 +222,7 @@ async def test_offline_rebuild_from_small_raw_archive(monkeypatch, tmp_path):
     summary.write_text("{}", encoding="utf8")
     with pytest.raises(ValueError, match="metrics drift"):
         bench.publish_or_check(raw, summary, report, write=False)
+    from scripts.replicate_outbox import plan
+
+    with pytest.raises(ValueError, match="study design"):
+        bench.reconstruct(raw, plan())
