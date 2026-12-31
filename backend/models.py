@@ -11,7 +11,8 @@ Policy = Literal["fifo", "lru", "importance"]
 Fault = Literal[
     "rate_limit", "timeout", "malformed_json", "tool_crash", "worker_kill", "bad_gateway"
 ]
-Tool = Literal["read", "aggregate", "verify"]
+Tool = Literal["read", "aggregate", "verify", "external", "payment"]
+SideEffect = Literal["idempotent", "queryable", "non_idempotent"]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$")]
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Instruction = Annotated[
@@ -47,6 +48,8 @@ class Step(Contract):
     deps: tuple[Key, ...] = ()
     priority: int = Field(default=0, ge=-100, le=100)
     tool: Tool | None = None
+    # Preserve the exact v1/v2 wire format, including the digest of archived specs.
+    side_effect: SideEffect | None = Field(default=None, exclude_if=lambda value: value is None)
     evidence: str = Field(default="", max_length=4096)
     tool_result: str | None = Field(default=None, max_length=4096)
     tier: Tier | None = None
@@ -59,6 +62,10 @@ class Step(Contract):
             raise ValueError("dependencies must be unique")
         if self.tool_result is not None and self.tool is None:
             raise ValueError("a tool override needs a tool")
+        if self.tool in {"external", "payment"} and self.side_effect is None:
+            raise ValueError("an external tool requires a side_effect policy")
+        if self.side_effect and (not self.tool or self.tool_result is not None):
+            raise ValueError("a side effect requires a tool and cannot use an override")
         return self
 
 
@@ -73,6 +80,10 @@ class RunSpec(Contract):
     rates: FaultRates = FaultRates()
     injections: tuple[Injection, ...] = Field(default=(), max_length=128)
     cache_scope: Key = "local"
+
+    @property
+    def side_effects(self) -> dict[str, SideEffect]:
+        return {s.key: s.side_effect for s in self.steps if s.side_effect is not None}
 
     @model_validator(mode="after")
     def valid_graph(self) -> RunSpec:

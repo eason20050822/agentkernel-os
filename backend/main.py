@@ -17,7 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .chaos.metrics import BenchConfig
 from .config import Settings
-from .kernel.journal import FINAL, Doc, encode
+from .kernel.journal import QUIESCENT, Doc, encode
 from .kernel.store import EventStore, MissingRun
 from .models import Contract, FaultRates, ForkRequest, Policy, RunSpec
 from .supervisor import Conflict, Supervisor
@@ -62,7 +62,7 @@ async def stream_events(
         if len(batch) == 128:
             continue
         run = store.get(run_id)
-        if run["status"] in FINAL and run["head_seq"] <= after:
+        if run["status"] in QUIESCENT and run["head_seq"] <= after:
             yield f"event: end\ndata: {encode({'status': run['status']})}\n\n"
             return
         if time.monotonic() - heartbeat > 10:
@@ -143,6 +143,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             spec = spec.model_copy(update={"rates": options.rates})
         else:
             spec = options
+        if spec.side_effects:
+            raise HTTPException(422, "write-capable tools require a trusted programmatic adapter")
         service = manager()
         return service.start(service.store.create(spec))
 

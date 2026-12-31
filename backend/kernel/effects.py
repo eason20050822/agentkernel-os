@@ -13,6 +13,7 @@ from ..models import RunSpec, Step
 from ..providers.base import Completion, Provider, ProviderError, Request
 from .cache import SemanticCache
 from .journal import Doc, digest
+from .outbox import Outbox
 from .router import Decision, NoRouteAvailable, Router
 from .scheduler import Scheduler
 from .store import EventStore
@@ -62,10 +63,12 @@ class Effects:
         cache: SemanticCache,
         retry: RetryPolicy,
         scheduler: Scheduler,
+        outbox: Outbox | None = None,
     ):
         self.store, self.provider = store, provider
         self.tools, self.router, self.cache, self.retry = tools, router, cache, retry
         self.scheduler = scheduler
+        self.outbox = outbox
 
     async def _backoff(self, run_id: str, step: Step, phase: str, attempt: int, kind: str) -> None:
         if attempt >= self.retry.attempts:
@@ -86,6 +89,19 @@ class Effects:
             return ""
         if "tool" in info:
             return self.store.event(run_id, info["tool"])["payload"]["output"]
+        if step.side_effect:
+            if self.outbox is None:
+                raise Exhausted("missing_side_effect_adapter")
+            return await self.outbox.deliver(
+                run_id,
+                step,
+                inputs,
+                attempts=self.retry.attempts,
+                delay=self.retry.delay,
+                inject_failure=lambda n: (
+                    injector.at(step.key, "tool", info.get("tool_attempt", 0) + n) == "tool_crash"
+                ),
+            )
         effect_key = f"{run_id}:{step.key}:tool"
         for attempt in range(info.get("tool_attempt", 0) + 1, self.retry.attempts + 1):
             with self.store.edit(run_id) as tx:

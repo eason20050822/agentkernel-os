@@ -1,0 +1,436 @@
+"""The WAL is the only bridge between disposable dispatchers in these tests."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+from contextlib import closing
+
+import pytest
+from pydantic import ValidationError
+
+from backend.chaos.ledger import DESTINATION, Ledger, Order
+from backend.chaos.windows import AFTER, BEFORE, CLEAN, Case, Gateway, Window
+from backend.kernel.durable import Runtime, WorkerKilled
+from backend.kernel.effects import RetryPolicy
+from backend.kernel.intent_log import AMBIGUOUS, PREPARED, RECONCILING, StaleFence
+from backend.kernel.journal import IntegrityError, digest
+from backend.kernel.outbox import Review, resolve
+from backend.kernel.side_effects import Proof
+from backend.kernel.store import EventStore
+from backend.kernel.tools import ToolError
+from backend.models import ForkRequest, Injection, RunSpec, Step
+from backend.providers.simulator import Simulator
+from backend.supervisor import Supervisor
+from backend.telemetry import derive_spans
+
+POLICIES = ("idempotent", "queryable", "non_idempotent")
+
+
+def payment(policy="queryable", **options):
+    return RunSpec(
+        title="test",
+        steps=(
+            Step(
+                key="pay",
+                label="pay",
+                agent="cashier",
+                prompt="check",
+                tool="payment",
+                side_effect=policy,
+                evidence="cents=600",
+            ),
+            Step(key="send", label="draft", agent="clerk", prompt="draft", deps=("pay",)),
+        ),
+        **options,
+    )
+
+
+def engine(store, adapter, **kwargs):
+    return Runtime(
+        store,
+        Simulator(0, 0),
+        side_effects=adapter,
+        retry=kwargs.pop("retry", RetryPolicy(base_ms=0)),
+        **kwargs,
+    )
+
+
+def kinds(store, rid="0"):
+    return [e["kind"] for e in store.events(rid)]
+
+
+def review(row, decision="CONFIRMED"):
+    return Review(
+        decision=decision,
+        actor="oncall",
+        evidence_ref="audit-7",
+        output="verified-600" if decision == "CONFIRMED" else None,
+        fencing_token=row["fencing_token"],
+    )
+
+
+class Adapter:
+    destination = DESTINATION
+
+    def __init__(self):
+        self.executions = []
+        self.queries = []
+
+    async def execute(self, request):
+        self.executions.append(request)
+        return Proof(status="APPLIED", output="confirmed", **request.identity)
+
+    async def reconcile(self, **identity):
+        self.queries.append(identity)
+        return Proof(status="APPLIED", output="found", **identity)
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+@pytest.mark.parametrize("window", [CLEAN, BEFORE, AFTER])
+async def test_exact_crash_boundaries_reopen_and_replay(tmp_path, policy, window):
+    db, upstream = tmp_path / "runtime.db", tmp_path / "remote.db"
+    case = Case(0, policy, 600, 0, window)
+    gate = Window(case)
+    with Ledger(upstream) as ledger, EventStore(db, full_sync=True) as store:
+        ledger.provision([Order(case.key, policy, 600, True)])
+        client = Gateway(ledger, {case.key: gate}, 1)
+        primary = engine(store, client, before_outbox_commit=client.before_commit)
+        if window == CLEAN:
+            await primary.run(payment(policy), run_id="0")
+        else:
+            with pytest.raises(WorkerKilled):
+                await primary.run(payment(policy), run_id="0", recover=False)
+            assert store.replay("0")["status"] == "crashed"
+            assert "tool.completed" not in kinds(store)
+            assert len(store.outbox("0")) == int(window == AFTER)
+            assert len(ledger.snapshot()["debits"]) == int(window == AFTER)
+            assert primary.provider.calls == 0
+            if window == BEFORE:
+                assert PREPARED not in kinds(store)
+            else:
+                assert store.outbox("0")[0]["phase"] == PREPARED
+    with Ledger(upstream) as ledger, EventStore(db, full_sync=True) as store:
+        replacement = engine(store, Gateway(ledger, {case.key: gate}, 2))
+        assert await replacement.recover_pending() == ([] if window == CLEAN else ["0"])
+        snap = ledger.snapshot()
+        assert len(snap["debits"]) == 1 and snap["orders"][0]["debited"] == 600
+        held = window == AFTER and policy == "non_idempotent"
+        assert bool(store.review_queue()) == held
+        assert store.replay("0")["status"] == (AMBIGUOUS if held else "completed")
+        assert store.pending() == []
+        assert await replacement.recover_pending() == []
+        await replacement.execute("0")
+        events = store.events("0")
+        assert ledger.snapshot() == snap
+        assert store.events("0") == events
+        assert kinds(store).count("tool.completed") == int(not held)
+        assert [e["step"] for e in events if e["kind"] == "llm.completed"] == (
+            [] if held else ["pay", "send"]
+        )
+        tokens = [e["payload"]["fencing_token"] for e in events if e["kind"] == PREPARED]
+        assert tokens == [e["seq_id"] for e in events if e["kind"] == PREPARED]
+        assert len(tokens) == 1 + int(window == AFTER and not held)
+        assert [x["token"] for x in snap["operations"]] == tokens
+        assert {x["key"] for x in snap["operations"]} == {case.key}
+        if window == AFTER and policy == "queryable":
+            assert kinds(store).index(RECONCILING) < kinds(store).index("tool.completed")
+            assert [x["outcome"] for x in snap["operations"]] == ["APPLIED", "FOUND"]
+        if window == AFTER and policy == "idempotent":
+            assert [x["outcome"] for x in snap["operations"]] == ["APPLIED", "REPLAYED"]
+        assert all(s["status"] != "running" for s in derive_spans(store.get("0"), events))
+
+
+async def test_separate_connection_sees_atomic_intent_before_io(tmp_path):
+    path = tmp_path / "db"
+    points = []
+    with EventStore(path, full_sync=True) as db, closing(sqlite3.connect(path)) as other:
+
+        def before(request):
+            assert db.db.in_transaction
+            assert other.execute("SELECT COUNT(*) FROM side_effect_outbox").fetchone() == (0,)
+            assert other.execute(
+                "SELECT COUNT(*) FROM events WHERE kind='INTENT_PREPARED'"
+            ).fetchone() == (0,)
+            points.append(request.fencing_token)
+
+        class Observer(Adapter):
+            async def execute(self, request):
+                assert not db.db.in_transaction
+                other.execute("BEGIN IMMEDIATE")
+                row = other.execute(
+                    """SELECT e.kind,o.phase,e.seq_id,o.fencing_token,o.request_hash FROM events e
+                       JOIN side_effect_outbox o ON e.seq_id=o.fencing_token"""
+                ).fetchone()
+                other.rollback()
+                assert row == (PREPARED, PREPARED, points[0], points[0], request.request_hash)
+                points.append(request.fencing_token)
+                return await super().execute(request)
+
+        await engine(db, Observer(), before_outbox_commit=before).run(payment(), run_id="0")
+        assert len(points) == 2 and points[0] == points[1]
+        row = db.outbox("0")[0]
+        assert row["phase"] == "COMMITTED" and row["receipt_seq"] == row["updated_seq"]
+        assert db.event("0", row["receipt_seq"])["kind"] == "tool.completed"
+
+
+async def test_default_writer_upgrades_on_dispatch_and_after_restart(tmp_path):
+    path = tmp_path / "db"
+    observed = []
+
+    class Interrupted(Adapter):
+        async def execute(self, request):
+            observed.append(db.db.execute("PRAGMA synchronous").fetchone()[0])
+            raise WorkerKilled("pay")
+
+    with EventStore(path) as db:
+        assert db.db.execute("PRAGMA synchronous").fetchone()[0] == 1
+        with pytest.raises(WorkerKilled):
+            await engine(db, Interrupted()).run(payment(), run_id="0", recover=False)
+        assert observed == [2]
+    with EventStore(path) as db:
+        assert db.db.execute("PRAGMA synchronous").fetchone()[0] == 1
+        await engine(db, Adapter()).recover_pending()
+        assert db.db.execute("PRAGMA synchronous").fetchone()[0] == 2
+        assert db.replay("0")["status"] == "completed"
+
+
+async def test_unexpected_late_failure_cannot_stop_replacement(tmp_path):
+    path = tmp_path / "db"
+    entered, unblock = asyncio.Event(), asyncio.Event()
+    with EventStore(path) as old, EventStore(path) as new:
+        runtime = engine(old, Adapter())
+        supervisor = Supervisor(runtime)
+
+        async def hang(*args, **kwargs):
+            entered.set()
+            await unblock.wait()
+            raise RuntimeError("late internal error")
+
+        runtime.scheduler.run = hang
+        old.create(payment(), run_id="0")
+        supervisor.start("0")
+        task = supervisor.tasks["0"]
+        await asyncio.wait_for(entered.wait(), 3)
+        replacement = engine(new, Adapter())
+        replacement._begin("0")
+        head = new.get("0")["head_seq"]
+        unblock.set()
+        await asyncio.wait_for(task, 3)
+        assert new.get("0")["head_seq"] == head
+        await replacement.execute("0")
+        assert new.replay("0")["status"] == "completed"
+        await supervisor.shutdown()
+
+
+@pytest.mark.parametrize("decision", ["CONFIRMED", "COMPENSATED", "NOT_APPLIED"])
+async def test_queue_survives_restart_and_operator_is_fenced(tmp_path, decision):
+    path = tmp_path / "db"
+
+    class Disconnected(Adapter):
+        async def execute(self, request):
+            self.executions.append(request)
+            raise ToolError("irretrievable")
+
+    api = Disconnected()
+    with EventStore(path) as db:
+        await engine(db, api).run(payment("non_idempotent"), run_id="0")
+        (row,) = db.review_queue()
+        assert row["fencing_token"] > api.executions[0].fencing_token
+        assert not db.pending() and db.get("0")["status"] == AMBIGUOUS
+        with pytest.raises(ValueError, match="terminal"):
+            db.fork("0", ForkRequest(step="pay"))
+    with EventStore(path) as db:
+        before = db.get("0")
+        verdict = review(row, decision)
+        with pytest.raises(StaleFence):
+            resolve(db, "0", "pay", verdict.model_copy(update={"fencing_token": 1}))
+        assert db.get("0") == before
+        result = resolve(db, "0", "pay", verdict)
+        assert result == ("pending" if decision == "CONFIRMED" else "cancelled")
+        with pytest.raises(StaleFence):
+            resolve(db, "0", "pay", verdict)
+        assert not db.review_queue()
+        await engine(db, api).recover_pending()
+        state = db.replay("0")
+        if decision == "CONFIRMED":
+            assert state["status"] == "completed"
+            assert db.event("0", state["steps"]["pay"]["tool"])["payload"]["source"] == "manual"
+        else:
+            assert state["status"] == "cancelled" and "send" not in state["steps"]
+            assert db.outbox("0")[0]["phase"] == decision
+        assert len(api.executions) == 1 and not api.queries
+        assert any(
+            e["payload"].get("review", {}).get("evidence_ref") == "audit-7" for e in db.events()
+        )
+        assert all(s["status"] != "running" for s in derive_spans(db.get("0"), db.events()))
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "unknown",
+        "timeout",
+        "mismatched_key",
+        "mismatched_hash",
+        "old_generation",
+        "malformed",
+        "invalid_status",
+        "remote_error",
+        "absent_fenced",
+    ],
+)
+async def test_absence_requires_a_bound_fence_barrier(tmp_path, fault):
+    class Uncertain(Adapter):
+        async def execute(self, request):
+            answer = await super().execute(request)
+            if len(self.executions) == 1:
+                raise WorkerKilled("pay")
+            return answer
+
+        async def reconcile(self, **identity):
+            self.queries.append(identity.copy())
+            if fault == "timeout":
+                raise TimeoutError
+            if fault == "malformed":
+                return None
+            if fault == "remote_error":
+                raise ValueError("secret-sample")
+            if fault == "invalid_status":
+                return Proof(**identity, status="MISSING")
+            if fault == "mismatched_key":
+                identity["idempotency_key"] = "wrong"
+            if fault == "mismatched_hash":
+                identity["request_hash"] = "e" * 64
+            if fault == "old_generation":
+                identity["fencing_token"] = self.executions[0].fencing_token
+            return Proof(**identity, status="UNKNOWN" if fault == "unknown" else "ABSENT_FENCED")
+
+    api = Uncertain()
+    with EventStore(tmp_path / "db") as db:
+        runtime = engine(db, api, retry=RetryPolicy(attempts=2, base_ms=0))
+        await runtime.run(payment(), run_id="0")
+        confirmed = fault == "absent_fenced"
+        assert db.replay("0")["status"] == ("completed" if confirmed else AMBIGUOUS)
+        assert ("ABSENT_FENCED" in kinds(db)) == confirmed
+        assert len(api.executions) == 1 + int(confirmed)
+        assert len(api.queries) == 1 + int(fault == "timeout")
+        assert "secret-sample" not in json.dumps(db.events())
+        assert runtime.provider.calls == 2 * int(confirmed)
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+async def test_no_new_write_after_tool_receipt_even_on_model_failure(tmp_path, policy):
+    with EventStore(tmp_path / "db") as db:
+        api = Adapter()
+        run = engine(db, api)
+        await run.run(
+            payment(policy, injections=(Injection(step="pay", fault="worker_kill"),)), run_id="0"
+        )
+        assert db.replay("0")["status"] == "completed" and len(api.executions) == 1
+        assert not api.queries and not db.review_queue()
+        with pytest.raises(ValueError, match="re-execute"):
+            await run.fork("0", ForkRequest(step="pay", prompt="try again"))
+        branch = await run.fork("0", ForkRequest(step="send", prompt="new report"))
+        assert db.replay(branch)["status"] == "completed" and db.outbox(branch) == []
+        assert len(api.executions) == 1
+
+
+async def test_cancel_and_inflight_sibling_cannot_escape_review(tmp_path):
+    active = asyncio.Event()
+
+    class Waiting(Adapter):
+        async def execute(self, request):
+            self.executions.append(request)
+            if len(self.executions) == 2:
+                active.set()
+            await asyncio.Event().wait()
+
+    api = Waiting()
+    step = payment("non_idempotent").steps[0]
+    spec = RunSpec(title="parallel", steps=[step, step.model_copy(update={"key": "other"})])
+    with EventStore(tmp_path / "db") as db:
+        supervisor = Supervisor(engine(db, api))
+        db.create(spec, run_id="0")
+        supervisor.start("0")
+        await asyncio.wait_for(active.wait(), 3)
+        assert (await supervisor.cancel("0"))["status"] == AMBIGUOUS
+        one, two = db.review_queue()
+        assert resolve(db, "0", one["step"], review(one)) == AMBIGUOUS
+        assert not db.pending()
+        assert resolve(db, "0", two["step"], review(two, "COMPENSATED")) == "cancelled"
+        assert db.replay("0")["status"] == "cancelled"
+        assert len(api.executions) == 2
+        await supervisor.shutdown()
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+async def test_changed_destination_cannot_silently_redirect_a_retry(tmp_path, policy):
+    class Lost(Adapter):
+        async def execute(self, request):
+            raise WorkerKilled("pay")
+
+    with EventStore(tmp_path / "db") as db:
+        with pytest.raises(WorkerKilled):
+            await engine(db, Lost()).run(payment(policy), run_id="0", recover=False)
+        api = Adapter()
+        api.destination = "wrong-ledger"
+        await engine(db, api).recover_pending()
+        assert db.replay("0")["status"] == AMBIGUOUS
+        assert not api.executions and not api.queries
+
+
+async def test_missing_adapter_and_recovery_limit_never_bury_unknown_debit(tmp_path):
+    class Lost(Adapter):
+        async def execute(self, request):
+            raise WorkerKilled("pay")
+
+    with EventStore(tmp_path / "db") as db:
+        with pytest.raises(ValueError, match="adapter"):
+            await Runtime(db).run(payment())
+        for rid in ["a", "b"]:
+            with pytest.raises(WorkerKilled):
+                await engine(db, Lost()).run(payment(), run_id=rid, recover=False)
+        await Runtime(db).execute("a")
+        await engine(db, Adapter(), retry=RetryPolicy(recoveries=0)).execute("b")
+        assert len(db.review_queue()) == 2
+        assert all(db.replay(rid)["status"] == AMBIGUOUS for rid in ["a", "b"])
+
+
+def test_wire_compatibility_and_invalid_tool_contracts(tmp_path):
+    step = Step(key="a", agent="a", label="a", prompt="x", tool="read")
+    raw = step.model_dump(mode="json")
+    assert "side_effect" not in raw and digest(raw) == digest(json.loads(step.model_dump_json()))
+    for patch in (
+        {"tool": "payment"},
+        {"tool": "external"},
+        {"tool": None, "side_effect": "queryable"},
+        {"side_effect": "non_idempotent", "tool_result": "spoof"},
+        {"side_effect": "unknown"},
+    ):
+        with pytest.raises(ValidationError):
+            Step.model_validate({**raw, **patch})
+    with EventStore() as db, pytest.raises(ValueError, match="WAL"):
+        db.create(payment())
+    with EventStore(tmp_path / "db") as db, pytest.raises(ValueError, match="header-safe"):
+        db.create(payment(), run_id="unsafe\r\nheader")
+
+
+@pytest.mark.parametrize("mutation", ["token", "phase", "missing", "digest", "attempt"])
+async def test_materialized_outbox_is_checked_on_full_replay(tmp_path, mutation):
+    with EventStore(tmp_path / "db") as db:
+        await engine(db, Adapter()).run(payment(), run_id="0")
+        cut = db.outbox("0")[0]["fencing_token"]
+        assert db.replay("0", through=cut)["steps"]["pay"]["outbox"]["phase"] == PREPARED
+        db.db.execute(
+            {
+                "token": "UPDATE side_effect_outbox SET fencing_token=1",
+                "phase": "UPDATE side_effect_outbox SET phase='RECONCILING',receipt_seq=NULL",
+                "missing": "DELETE FROM side_effect_outbox",
+                "digest": "UPDATE side_effect_outbox SET request_hash='tampered'",
+                "attempt": "UPDATE side_effect_outbox SET attempt=42",
+            }[mutation]
+        )
+        with pytest.raises(IntegrityError, match="outbox"):
+            db.replay("0")

@@ -8,7 +8,10 @@ inference and before the step checkpoint without paying for inference twice.
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 import time
+from collections.abc import Callable
+from contextlib import nullcontext
 from graphlib import TopologicalSorter
 
 from ..chaos.injector import Injector
@@ -16,15 +19,14 @@ from ..models import ForkRequest, RunSpec, Step
 from ..providers.base import Provider
 from .cache import SemanticCache
 from .effects import Effects, Exhausted, RetryPolicy, elapsed
-from .journal import FINAL, Doc, IntegrityError
+from .intent_log import pending_effects
+from .journal import QUIESCENT, Doc, IntegrityError
+from .outbox import Outbox, ReviewRequired, WorkerKilled, suspend, terminate
 from .router import Router
 from .scheduler import Node, Scheduler
+from .side_effects import Dispatch, SideEffectAdapter
 from .store import EventStore
 from .tools import Tools
-
-
-class WorkerKilled(RuntimeError):
-    """A recoverable worker loss at a post-receipt, pre-checkpoint boundary."""
 
 
 class AlreadyRunning(RuntimeError):
@@ -155,6 +157,8 @@ class Runtime:
         cache: SemanticCache | None = None,
         tools: Tools | None = None,
         retry: RetryPolicy | None = None,
+        side_effects: SideEffectAdapter | None = None,
+        before_outbox_commit: Callable[[Dispatch], None] | None = None,
     ):
         if provider is None:
             from ..providers.simulator import Simulator
@@ -166,8 +170,20 @@ class Runtime:
         self.cache = cache or SemanticCache()
         self.tools = tools or Tools()
         self.retry = retry or RetryPolicy()
+        self.outbox = (
+            Outbox(store, side_effects, before_commit=before_outbox_commit)
+            if side_effects is not None
+            else None
+        )
         self.effects = Effects(
-            store, provider, self.tools, self.router, self.cache, self.retry, self.scheduler
+            store,
+            provider,
+            self.tools,
+            self.router,
+            self.cache,
+            self.retry,
+            self.scheduler,
+            self.outbox,
         )
         self._active: set[str] = set()
 
@@ -180,6 +196,8 @@ class Runtime:
         }
 
     async def run(self, spec: RunSpec, *, run_id: str | None = None, recover: bool = True) -> str:
+        if spec.side_effects and self.outbox is None:
+            raise ValueError("side effects require an explicit adapter")
         run_id = self.store.create(spec, run_id=run_id)
         await self.execute(run_id, recover=recover)
         return run_id
@@ -204,24 +222,24 @@ class Runtime:
         finally:
             self._active.remove(run_id)
 
-    def _begin(self, run_id: str) -> dict[str, str] | None:
+    def _begin(self, run_id: str) -> tuple[dict[str, str], int | None] | None:
         run = self.store.get(run_id)
-        if run["status"] in FINAL:
+        if run["status"] in QUIESCENT:
             return None
-        if run["status"] != "pending":
-            state = self.store.replay(run_id)
-            if "terminal_failure" in state:
-                with self.store.edit(run_id) as tx:
-                    seq = state["terminal_failure"]
-                    reason = tx.event(seq)["payload"]["reason"]
-                    tx.append("run.failed", payload={"reason": reason, "cause_seq": seq})
-                return None
-            if state["recoveries"] >= self.retry.recoveries:
-                with self.store.edit(run_id) as tx:
-                    tx.append("run.failed", payload={"reason": "recovery_limit"})
-                return None
+        if run["status"] != "pending" or run["state"].get("owner_epoch"):
+            self.store.replay(run_id)
         with self.store.edit(run_id) as tx:
             state = tx.state
+            if state["status"] in QUIESCENT:
+                return None
+            if "terminal_failure" in state:
+                seq = state["terminal_failure"]
+                reason = tx.event(seq)["payload"]["reason"]
+                terminate(tx, "run.failed", reason=reason, cause_seq=seq)
+                return None
+            if state["status"] != "pending" and state["recoveries"] >= self.retry.recoveries:
+                terminate(tx, "run.failed", reason="recovery_limit")
+                return None
             steps = state["steps"]
             completed = {
                 k: tx.event(v["completed"])["payload"]["output"]
@@ -243,30 +261,58 @@ class Runtime:
                         ),
                     },
                 )
-            return completed
+            if state.get("side_effects"):
+                unresolved = pending_effects(state)
+                if unresolved and self.outbox is None:
+                    suspend(tx, "missing_side_effect_adapter")
+                    return None
+                if any(r["policy"] == "non_idempotent" for r in unresolved.values()):
+                    suspend(tx, "non_idempotent")
+                    return None
+                return completed, tx.state["owner_epoch"]
+            return completed, None
 
     async def _drive(self, run_id: str, *, recover: bool) -> None:
         spec = RunSpec.model_validate(self.store.get(run_id)["spec"])
+        if spec.side_effects:
+            self.store.require_durable_writes()
         execution = Execution(run_id, spec, self.effects)
-        while (completed := self._begin(run_id)) is not None:
-            try:
-                await self.scheduler.run(
-                    execution.nodes, execution.execute_node, completed=completed
-                )
-            except WorkerKilled as lost:
-                with self.store.edit(run_id) as tx:
-                    tx.append("run.crashed", payload={"step": str(lost), "reason": "worker_kill"})
-                if not recover:
+        while (claim := self._begin(run_id)) is not None:
+            completed, epoch = claim
+            with self.store.owned(run_id, epoch) if epoch else nullcontext():
+                try:
+                    await self.scheduler.run(
+                        execution.nodes, execution.execute_node, completed=completed
+                    )
+                except WorkerKilled as lost:
+                    with self.store.edit(run_id) as tx:
+                        tx.append(
+                            "run.crashed", payload={"step": str(lost), "reason": "worker_kill"}
+                        )
+                    if not recover:
+                        raise
+                    await asyncio.sleep(0)
+                except ReviewRequired as error:
+                    with self.store.edit(run_id) as tx:
+                        suspend(tx, str(error))
+                    return
+                except Exhausted as failed:
+                    with self.store.edit(run_id) as tx:
+                        terminate(tx, "run.failed", reason=str(failed))
+                    return
+                except (IntegrityError, sqlite3.Error):
+                    # Never append a guessed outcome to a damaged or superseded log.
                     raise
-                await asyncio.sleep(0)
-            except Exhausted as failed:
-                with self.store.edit(run_id) as tx:
-                    tx.append("run.failed", payload={"reason": str(failed)})
-                return
-            else:
-                with self.store.edit(run_id) as tx:
-                    steps = tx.state["steps"]
-                    if any("completed" not in steps.get(s.key, {}) for s in spec.steps):
-                        raise IntegrityError("DAG finished with uncommitted steps")
-                    tx.append("run.completed", payload={"steps": len(spec.steps)})
-                return
+                except Exception:
+                    if epoch is not None:
+                        # Keep the owner check active even on unexpected failures.
+                        with self.store.edit(run_id) as tx:
+                            terminate(tx, "run.failed", reason="internal_error")
+                    raise
+                else:
+                    with self.store.edit(run_id) as tx:
+                        steps = tx.state["steps"]
+                        if any("completed" not in steps.get(s.key, {}) for s in spec.steps):
+                            raise IntegrityError("DAG finished with uncommitted steps")
+                        tx.append("run.completed", payload={"steps": len(spec.steps)})
+                    return

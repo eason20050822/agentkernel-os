@@ -9,15 +9,18 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from uuid import uuid4
 
 from ..models import ForkRequest, RunSpec
+from .intent_log import AMBIGUOUS, PENDING, RECONCILING, StaleFence, delivery_action, persist
 from .journal import (
     FINAL,
     GENESIS,
@@ -71,6 +74,12 @@ class WriteBatch:
     def _check_open(self) -> None:
         if not self._open or not self.db.in_transaction:
             raise IntegrityError("closed or failed write batch")
+
+    @property
+    def next_seq(self) -> int:
+        """Reserved by BEGIN IMMEDIATE until commit. Never send an uncommitted token."""
+        self._check_open()
+        return self._next
 
     def event(self, seq_id: int) -> Doc:
         return self.store.event(self.run_id, seq_id)
@@ -131,7 +140,9 @@ class WriteBatch:
             "payload": data,
             "prev_hash": self.head_hash,
         }
+        previous = self._state["steps"].get(step, {}).get("outbox") if step else None
         apply(self._state, record)
+        current = self._state["steps"].get(step, {}).get("outbox") if step else None
         # Serialize once per event. The same bytes back the event hash, the next
         # input checkpoint and the materialized run row at transaction commit.
         self._projection = encode(self._state)
@@ -146,6 +157,9 @@ class WriteBatch:
                        :event_hash)""",
             {**record, "payload": encode(data)},
         )
+        if current is not previous and current is not None:
+            persist(self.db, record, previous, current)
+            self._accounted_changes += 1
         if image is not None:
             self.db.execute("INSERT INTO memory_images VALUES (?, ?)", (seq, image))
         if checkpoint is not None:
@@ -196,6 +210,7 @@ class EventStore:
         self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=5)
         self.db.row_factory = sqlite3.Row
         self._lock = threading.RLock()
+        self._owner: ContextVar[tuple[str, int] | None] = ContextVar("run_lease", default=None)
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=FULL" if full_sync else "PRAGMA synchronous=NORMAL")
@@ -210,6 +225,20 @@ class EventStore:
     def close(self) -> None:
         with self._lock:
             self.db.close()
+
+    def require_durable_writes(self) -> None:
+        """Upgrade this writer before claiming an external write, including on reopen.
+
+        synchronous is per connection. The NORMAL default for read-only workflows
+        cannot be inherited by a sender relying on a prepared WAL intent.
+        """
+        with self._lock:
+            if self.db.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+                raise ValueError("side effects require a file-backed WAL store")
+            if self.db.execute("PRAGMA synchronous").fetchone()[0] < 2:
+                self.db.execute("PRAGMA synchronous=FULL")
+                if self.db.execute("PRAGMA synchronous").fetchone()[0] < 2:
+                    raise IntegrityError("failed to enable durable outbox writes")
 
     def __enter__(self) -> EventStore:
         return self
@@ -245,10 +274,80 @@ class EventStore:
                 raise MissingRun(run_id)
             batch = WriteBatch(self, row)
             try:
+                self._check_owner(run_id, batch._state)
                 yield batch
                 batch.flush()
             finally:
                 batch._open = False
+
+    @contextmanager
+    def owned(self, run_id: str, epoch: int) -> Iterator[None]:
+        """The scheduler copies this context into all children, including parked nodes."""
+        token = self._owner.set((run_id, epoch))
+        try:
+            yield
+        finally:
+            self._owner.reset(token)
+
+    def _check_owner(self, run_id: str, state: Doc) -> None:
+        lease = self._owner.get()
+        if lease and lease[0] == run_id:
+            if state.get("owner_epoch") != lease[1] or state["status"] != "running":
+                raise StaleFence("dispatcher generation superseded")
+
+    def check_dispatch(self, run_id: str, step: str, identity: Doc, action: str) -> None:
+        """Last local check before I/O. The receiver must also reject late packets."""
+        with self._lock:
+            row = self.db.execute(
+                """SELECT r.state, o.*
+                   FROM runs r JOIN side_effect_outbox o ON o.run_id=r.run_id
+                   WHERE r.run_id=? AND o.step=? AND r.status='running'""",
+                (run_id, step),
+            ).fetchone()
+            if not row or row["phase"] not in PENDING:
+                raise StaleFence("stale dispatch")
+            state = json.loads(row["state"])
+            self._check_owner(run_id, state)
+            info = state["steps"][step]
+            claim = info["outbox"]
+            token = claim["fencing_token"]
+            if state["owner_epoch"] > token or any(row[k] != v for k, v in claim.items()):
+                raise StaleFence("dispatch projection mismatch")
+            if any(
+                identity.get(k) != row[k]
+                for k in ("request_hash", "fencing_token", "idempotency_key")
+            ):
+                raise StaleFence("not the authorized request")
+            if info.get("tool_attempt") != row["attempt"]:
+                raise StaleFence("missing dispatch record")
+            expected = delivery_action(row["policy"], row["attempt"])
+            if expected == "reconcile":
+                if row["phase"] != RECONCILING:
+                    raise StaleFence("reconciliation required")
+                if info.get("absence_token") == token:
+                    expected = "fenced_send"
+            if action != expected:
+                raise StaleFence("wrong dispatch action")
+
+    def outbox(self, run_id: str) -> list[Doc]:
+        with self._lock:
+            return [
+                dict(row)
+                for row in self.db.execute(
+                    "SELECT * FROM side_effect_outbox WHERE run_id=? ORDER BY updated_seq",
+                    (run_id,),
+                )
+            ]
+
+    def review_queue(self) -> list[Doc]:
+        with self._lock:
+            return [
+                dict(row)
+                for row in self.db.execute(
+                    "SELECT * FROM side_effect_outbox WHERE phase=? ORDER BY updated_seq",
+                    (AMBIGUOUS,),
+                )
+            ]
 
     def _insert(
         self,
@@ -259,6 +358,11 @@ class EventStore:
         fork_step: str | None = None,
         fork_seq: int | None = None,
     ) -> WriteBatch:
+        if spec.side_effects:
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", run_id):
+                raise ValueError("side effects require a header-safe run ID")
+            if self.db.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+                raise ValueError("side effects require a file-backed WAL store")
         stamp = now_ms()
         self.db.execute(
             """INSERT INTO runs (run_id, parent_id, fork_step, fork_seq, title, spec,
@@ -293,6 +397,7 @@ class EventStore:
                     "spec_hash": digest(spec.model_dump(mode="json")),
                     "title": spec.title,
                     "step_count": len(spec.steps),
+                    **({"side_effects": spec.side_effects} if spec.side_effects else {}),
                 },
                 memory=memory,
             )
@@ -312,6 +417,8 @@ class EventStore:
                 raise ValueError("a fork needs a terminal parent")
             spec = request.apply(RunSpec.model_validate_json(parent["spec"]))
             seq, state = self.checkpoint(parent_id, request.step)
+            if any("completed" not in state["steps"].get(k, {}) for k in spec.side_effects):
+                raise ValueError("fork would re-execute a side effect")
             batch = self._insert(
                 run_id, spec, parent_id=parent_id, fork_step=request.step, fork_seq=seq
             )
@@ -324,6 +431,7 @@ class EventStore:
                     "title": spec.title,
                     "step_count": len(spec.steps),
                     "parent_id": parent_id,
+                    **({"side_effects": spec.side_effects} if spec.side_effects else {}),
                     "fork_step": request.step,
                     "fork_seq": seq,
                 },
@@ -412,9 +520,21 @@ class EventStore:
                 raise IntegrityError("corrupt input checkpoint")
             return row["seq_id"], json.loads(row["state"])
 
+    @contextmanager
+    def _snapshot(self) -> Iterator[None]:
+        with self._lock:
+            if self.db.in_transaction:
+                yield
+                return
+            self.db.execute("BEGIN")
+            try:
+                yield
+            finally:
+                self.db.rollback()
+
     def replay(self, run_id: str, *, through: int | None = None) -> Doc:
         """Fold the immutable log without I/O to any model or tool."""
-        with self._lock:
+        with self._snapshot():
             row = self._row(run_id)
             state, previous, last = empty_state(), GENESIS, 0
             stop = row["head_seq"] if through is None else through
@@ -444,4 +564,15 @@ class EventStore:
                 or state["spec_hash"] != digest(json.loads(row["spec"]))
             ):
                 raise IntegrityError("materialized run does not match the journal")
+            if through is None and state.get("side_effects"):
+                expected = sorted(
+                    (
+                        {"run_id": run_id, "step": key, **info["outbox"]}
+                        for key, info in state["steps"].items()
+                        if "outbox" in info
+                    ),
+                    key=lambda x: x["updated_seq"],
+                )
+                if self.outbox(run_id) != expected:
+                    raise IntegrityError("outbox does not match the journal")
             return state

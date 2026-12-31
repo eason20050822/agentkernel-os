@@ -10,22 +10,30 @@ import hashlib
 import json
 from typing import Any
 
+from .intent_log import (
+    AMBIGUOUS,
+    INTENT_EVENTS,
+    IntegrityError,
+    apply_intent,
+    pending_effects,
+)
+
 Doc = dict[str, Any]
 GENESIS = "0" * 64
 FINAL = frozenset({"completed", "failed", "cancelled"})
+QUIESCENT = FINAL | {AMBIGUOUS}
 RUN_TRANSITIONS = {
     "run.created": ({"new"}, "pending"),
     "run.started": ({"pending"}, "running"),
     "run.crashed": ({"running"}, "crashed"),
     "run.recovered": ({"running", "crashed"}, "running"),
     "run.failed": ({"running", "crashed", "pending"}, "failed"),
-    "run.cancelled": ({"running", "crashed", "pending"}, "cancelled"),
+    "run.cancelled": ({"running", "crashed", "pending", AMBIGUOUS}, "cancelled"),
     "run.completed": ({"running"}, "completed"),
+    "run.suspended": ({"running", "crashed"}, AMBIGUOUS),
+    # A verified operator decision is a fresh admission, not another crash.
+    "run.reviewed": ({AMBIGUOUS}, "pending"),
 }
-
-
-class IntegrityError(RuntimeError):
-    """A stored event, memory snapshot, or projection did not verify."""
 
 
 _ENCODER = json.JSONEncoder(
@@ -68,21 +76,50 @@ def apply(state: Doc, event: Doc) -> None:
         allowed, destination = RUN_TRANSITIONS[kind]
         if state["status"] not in allowed:
             raise IntegrityError(f"invalid transition {state['status']} -> {kind}")
+        if kind == "run.suspended":
+            outstanding = pending_effects(state)
+            if not outstanding or any(r["phase"] != AMBIGUOUS for r in outstanding.values()):
+                raise IntegrityError("suspension requires a durable review queue")
+        if (destination in FINAL or kind == "run.reviewed") and state.get("side_effects"):
+            if pending_effects(state):
+                raise IntegrityError("unresolved side effects")
+            for field in state["side_effects"]:
+                info = state["steps"].get(field, {})
+                if kind == "run.completed" and "completed" not in info:
+                    raise IntegrityError("incomplete side effect")
+                if kind == "run.reviewed" and info.get("outbox", {}).get("phase") in {
+                    "COMPENSATED",
+                    "NOT_APPLIED",
+                }:
+                    raise IntegrityError("closed review cannot restart")
         state["status"] = destination
         if kind == "run.created":
             state["spec_hash"] = data["spec_hash"]
+            if data.get("side_effects"):
+                state["side_effects"] = dict(data["side_effects"])
+        if kind in {"run.started", "run.recovered"} and state.get("side_effects"):
+            state["owner_epoch"] = seq
         if kind == "run.recovered":
             state["recoveries"] += 1
     elif kind == "step.inherited":
         if state["status"] != "pending" or key in state["steps"]:
             raise IntegrityError("inheritance only allowed before a branch starts")
         state["steps"][key] = {"completed": seq, "output_hash": digest(data["output"])}
-    elif state["status"] != "running":
+    elif state["status"] != "running" and not (
+        (state["status"] == "crashed" and kind == AMBIGUOUS)
+        or (
+            state["status"] == AMBIGUOUS
+            and kind in {"tool.completed", "SIDE_EFFECT_CLOSED"}
+            and key in state["side_effects"]
+        )
+    ):
         raise IntegrityError(f"unexpected event during {state['status']}: {kind}")
     elif key:
         step = state["steps"].setdefault(key, {})
         if "completed" in step:
             raise IntegrityError(f"cannot append work to completed step {key}")
+        if kind in INTENT_EVENTS or state.get("side_effects"):
+            apply_intent(state, step, event)
         if kind == "step.started":
             if "start" in step:
                 raise IntegrityError(f"duplicate input checkpoint for {key}")
@@ -106,6 +143,8 @@ def apply(state: Doc, event: Doc) -> None:
                 raise IntegrityError("step output differs from its committed model receipt")
             step["completed"] = seq
             step["output_hash"] = step["llm_hash"]
+    elif kind in INTENT_EVENTS:
+        raise IntegrityError("missing intent step")
     if "memory_hash" in data:
         state["memory"] = {"seq_id": seq, "hash": data["memory_hash"]}
     for name in ("input_tokens", "output_tokens", "cost_nano", "baseline_nano", "saved_tokens"):

@@ -2,4 +2,5 @@
 *.ps1 text eol=crlf
 *.png binary
 *.zip binary
+*.xz binary
 *.woff2 binary

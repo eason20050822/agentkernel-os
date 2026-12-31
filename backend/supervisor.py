@@ -11,7 +11,9 @@ from .chaos.experiment import run_experiment, without_trials
 from .chaos.metrics import BenchConfig
 from .fleet import Fleet
 from .kernel.durable import Runtime
-from .kernel.journal import FINAL, Doc
+from .kernel.intent_log import StaleFence
+from .kernel.journal import QUIESCENT, Doc
+from .kernel.outbox import terminate
 from .kernel.store import EventStore
 
 logger = logging.getLogger(__name__)
@@ -43,12 +45,18 @@ class Supervisor:
     async def _execute(self, run_id: str) -> None:
         try:
             await self.runtime.execute(run_id)
+        except StaleFence:
+            # A newer dispatcher owns the run, including all terminal transitions.
+            return
         except Exception as error:
             # Do not place provider error bodies or environment values in events.
             logger.error("Run %s stopped (%s)", run_id, type(error).__name__)
-            if self.store.get(run_id)["status"] not in FINAL:
+            run = self.store.get(run_id)
+            # A fenced runtime finalizes only while holding the originating lease.
+            if not run["state"].get("side_effects") and run["status"] not in QUIESCENT:
                 with self.store.edit(run_id) as tx:
-                    tx.append("run.failed", payload={"reason": "internal_error"})
+                    if tx.state["status"] not in QUIESCENT:
+                        terminate(tx, "run.failed", reason="internal_error")
 
     async def cancel(self, run_id: str) -> Doc:
         task = self.tasks.get(run_id)
@@ -56,9 +64,9 @@ class Supervisor:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
-        if self.store.get(run_id)["status"] not in FINAL:
-            with self.store.edit(run_id) as tx:
-                tx.append("run.cancelled", payload={"reason": "user"})
+        with self.store.edit(run_id) as tx:
+            if tx.state["status"] not in QUIESCENT:
+                terminate(tx, "run.cancelled", reason="user")
         return {"run_id": run_id, "status": self.store.get(run_id)["status"]}
 
     async def shutdown(self) -> None:

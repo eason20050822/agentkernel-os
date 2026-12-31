@@ -51,3 +51,24 @@ CREATE INDEX IF NOT EXISTS runs_head ON runs(head_seq DESC);
 CREATE INDEX IF NOT EXISTS runs_status ON runs(status, head_seq);
 CREATE UNIQUE INDEX IF NOT EXISTS single_receipt ON events(run_id, step, kind)
     WHERE kind IN ('step.started', 'tool.completed', 'llm.completed', 'step.completed');
+
+-- Materialized from the same transaction as each intent, fence and receipt.
+-- Token values are committed global event sequence numbers. Never reset the
+-- journal independently of a downstream ledger that still trusts its tokens.
+CREATE TABLE IF NOT EXISTS side_effect_outbox (
+    run_id          TEXT NOT NULL REFERENCES runs(run_id),
+    step            TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    policy          TEXT NOT NULL CHECK(policy IN ('idempotent','queryable','non_idempotent')),
+    request_hash    TEXT NOT NULL,
+    fencing_token   INTEGER NOT NULL REFERENCES events(seq_id),
+    phase           TEXT NOT NULL CHECK(phase IN
+        ('INTENT_PREPARED','RECONCILING','AMBIGUOUS_SIDE_EFFECT',
+         'COMMITTED','COMPENSATED','NOT_APPLIED')),
+    attempt         INTEGER NOT NULL CHECK(attempt > 0),
+    updated_seq     INTEGER NOT NULL REFERENCES events(seq_id),
+    receipt_seq     INTEGER REFERENCES events(seq_id),
+    PRIMARY KEY(run_id, step),
+    CHECK((phase = 'COMMITTED') = (receipt_seq IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS outbox_queue ON side_effect_outbox(phase, updated_seq);

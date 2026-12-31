@@ -27,7 +27,7 @@ def derive_spans(run: Doc, events: list[Doc]) -> list[Doc]:
         span = {
             "span_id": digest([trace_id, seq])[:16],
             "trace_id": trace_id,
-            "parent_id": None if kind == "step" else parents[key]["span_id"],
+            "parent_id": None if kind in {"step", "review"} else parents[key]["span_id"],
             "step": key,
             "kind": kind,
             "name": name,
@@ -57,12 +57,12 @@ def derive_spans(run: Doc, events: list[Doc]) -> list[Doc]:
 
     for index, event in enumerate(events):
         kind, key, data = event["kind"], event["step"], event["payload"]
-        if kind in {"run.crashed", "run.recovered", "run.failed", "run.cancelled"}:
+        if kind in {"run.crashed", "run.recovered", "run.failed", "run.cancelled", "run.suspended"}:
             # A hard process loss leaves no crash event. Stop at the last
             # observation before recovery, excluding unobserved downtime.
             stop = events[index - 1] if kind == "run.recovered" else event
             failed = {data.get("step")} if kind == "run.crashed" else set()
-            if kind == "run.failed":
+            if kind in {"run.failed", "run.suspended"}:
                 # Exhaustion records the reason on the run. An unretried
                 # effect failure identifies the failed step among its peers.
                 failed = {k for k, p in parents.items() if p["fault"]}
@@ -112,13 +112,18 @@ def derive_spans(run: Doc, events: list[Doc]) -> list[Doc]:
             elif kind == "cache.wait":
                 children[key] = begin(event, "cache", "cache.wait", data["attempt"])
             elif kind == "tool.started":
-                children[key] = begin(event, "tool", data["tool"], data["attempt"])
+                name = "reconcile" if data.get("action") == "reconcile" else data["tool"]
+                children[key] = begin(event, "tool", name, data["attempt"])
             else:
                 parents[key]["tier"] = data["tier"]
                 children[key] = begin(event, "llm", f"llm.{data['tier']}", data["attempt"])
         elif kind == "cache.hit":
             children[key]["cached"] = parents[key]["cached"] = True
         elif kind in {"tool.completed", "tool.failed", "llm.completed", "llm.failed"}:
+            if kind == "tool.completed" and data.get("source") == "manual":
+                span = begin(event, "review", "manual.confirmed", data["attempt"])
+                finish(span, event, "ok")
+                continue
             child = children.pop(key)
             child.update(
                 tokens=event["input_tokens"] + event["output_tokens"],

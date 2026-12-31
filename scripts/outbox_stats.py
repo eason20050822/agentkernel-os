@@ -1,0 +1,103 @@
+"""Paired round bootstrap. No assumptions of independence within a shared scheduler."""
+
+from __future__ import annotations
+
+import math
+import random
+from collections import Counter
+
+from backend.chaos.ledger_audit import require
+from backend.chaos.windows import ARMS
+
+RATES = {
+    "reconcile_pct": ("reconciled", "queryable_paid"),
+    "risk_hold_pct": ("risk_held", "risky"),
+    "hold_precision_pct": ("risk_held", "held"),
+    "completion_pct": ("completed", "orders"),
+}
+LATENCIES = ("p95_us", "decision_p95_us", "wall_us")
+COUNTS = ("duplicates", "overwrites", "held_without_debit", "old_local_receipts")
+
+
+def mean(values: list[int | float]) -> float:
+    return math.fsum(values) / len(values)
+
+
+def percentile_ci(values: list[float], samples: list[list[int]]) -> dict | None:
+    """Percentile interval for a paired *mean* contrast; no per-order resampling."""
+    if not values or any(v is None for v in values):
+        return None
+    if min(values) == max(values):
+        point = round(values[0], 4)
+        return {"delta": point, "low": point, "high": point}
+    draws = sorted(math.fsum(values[i] for i in sample) / len(values) for sample in samples)
+    return {
+        "delta": round(mean(values), 4),
+        "low": round(draws[math.ceil(0.025 * len(draws)) - 1], 4),
+        "high": round(draws[math.ceil(0.975 * len(draws)) - 1], 4),
+    }
+
+
+def series(rows: list[dict]) -> dict[str, list]:
+    columns = {
+        key.replace("_us", "_ms"): [r[key] / 1000 if r[key] is not None else None for r in rows]
+        for key in LATENCIES
+    }
+    for name, (num, denom) in RATES.items():
+        columns[name] = [100 * r[num] / r[denom] if r[denom] else None for r in rows]
+    for key in COUNTS:
+        columns[key] = [100 * r[key] / r["orders"] for r in rows]
+    return columns
+
+
+def totals(rows: list[dict], columns: dict) -> dict:
+    data = Counter()
+    for r in rows:
+        data.update({k: v for k, v in r.items() if k not in LATENCIES})
+    sums = dict(data)
+    for column, values in columns.items():
+        if column.endswith("_ms"):
+            sums[column] = round(mean(values), 4) if None not in values else None
+    for name, (num, denom) in RATES.items():
+        sums[name] = round(100 * data[num] / data[denom], 4) if data[denom] else None
+    return sums
+
+
+def aggregate(cohorts: dict, design: dict) -> dict:
+    repeats = design["rounds"]
+    rng = random.Random(design["bootstrap_seed"])
+    samples = [
+        [int(rng.random() * repeats) for _ in range(repeats)]
+        for _ in range(design["bootstrap_resamples"])
+    ]
+    result = {}
+    for name, arms in cohorts.items():
+        require(
+            set(arms) == set(ARMS) and all(len(rows) == repeats for rows in arms.values()),
+            "missing paired rounds",
+        )
+        columns = {arm: series(rows) for arm, rows in arms.items()}
+        paired = {}
+        for arm in ("standard", "v2"):
+            contrasts = {}
+            for key, values in columns["v3"].items():
+                pairs = list(zip(values, columns[arm][key], strict=True))
+                if any(a is None or b is None for a, b in pairs) or (
+                    key == "old_local_receipts" and arm == "standard"
+                ):
+                    contrasts[key] = None
+                    continue
+                contrasts[key] = percentile_ci([v3 - baseline for v3, baseline in pairs], samples)
+            for key in ("p95_ms", "decision_p95_ms"):
+                ratios = zip(columns["v3"][key], columns[arm][key], strict=True)
+                contrasts[key.removesuffix("_ms") + "_change_pct"] = (
+                    percentile_ci([100 * (v3 / base - 1) for v3, base in ratios], samples)
+                    if contrasts[key] is not None
+                    else None
+                )
+            paired[arm] = contrasts
+        result[name] = {
+            "arms": {a: totals(rows, columns[a]) for a, rows in arms.items()},
+            "paired": paired,
+        }
+    return result
