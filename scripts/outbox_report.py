@@ -123,6 +123,29 @@ def sensitivity(cohorts: dict) -> str:
     return "\n".join(lines)
 
 
+def queue_table(cohorts: dict) -> str:
+    lines = [
+        "## 把入场排队也算进去",
+        "",
+        "这是一项事后补充分析。主表从拿到名额开始计时，用户可能从提交整批任务起就在等。"
+        "把每单的入场等待 `admit_us` 与执行时间 `elapsed_us` 相加，再对相同的自动完成候选取 P95。"
+        "两段各自向下取整到微秒，合计误差小于 2 微秒。单位为毫秒，差值仍用同一批整轮重采样。"
+        "部分订单提前挂起会改变排队长度，混合组需对照全部可查询组阅读。没有共同候选的负载留空。",
+        "",
+        "| 负载 | Standard-Retry | v2 | v3 | v3 − Retry [95% 区间] | v3 − v2 [95% 区间] |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for key, caption in COHORTS.items():
+        row = cohorts[key]["batch_origin_ms"]
+        if row is None:
+            lines.append(f"| {caption} | — | — | — | — | — |")
+            continue
+        values = " | ".join(ms(row["means"][a]) for a in ARMS)
+        gaps = " | ".join(ci(row["paired"], a) for a in ("standard", "v2"))
+        lines.append(f"| {caption} | {values} | {gaps} |")
+    return "\n".join(lines)
+
+
 def first_round(series: dict, tasks: int) -> str:
     seed = series["seeds"][0]
     lines = [
@@ -192,6 +215,8 @@ def render(data: dict) -> str:
 {sections}
 
 {sensitivity(cohorts)}
+{queue_table(cohorts)}
+
 ## 复查与复跑
 
 [预设实验方案](OUTBOX_PROTOCOL.md) · [原始逐单记录](data/outbox-v3.jsonl.xz) · [前端同源汇总](../backend/chaos/outbox_results.json) · [账本复核](../backend/chaos/ledger_audit.py) · [计分](../backend/chaos/outbox_metrics.py) · [配对统计](../scripts/outbox_stats.py)

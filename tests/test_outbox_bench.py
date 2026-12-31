@@ -3,6 +3,7 @@ from collections import Counter
 
 import pytest
 
+from backend.chaos.ledger_audit import verify_ledger
 from backend.chaos.outbox_bench import (
     COHORTS,
     FIRST_SEED,
@@ -15,7 +16,8 @@ from backend.chaos.outbox_bench import (
 )
 from backend.chaos.outbox_metrics import measure, p95
 from backend.chaos.windows import AFTER, ARMS, BEFORE, CLEAN, NO_SEND, ZOMBIE
-from scripts.outbox_stats import aggregate, influence, percentile_ci
+from scripts.outbox_stats import aggregate, batch_origin_ms, influence, percentile_ci
+from scripts.verify_v2_reference import signature
 
 
 def test_each_arm_order_at_each_cohort_position_twice():
@@ -97,6 +99,37 @@ async def test_rejects_mutated_evidence_even_if_counts_are_unchanged():
         mutate(record)
         with pytest.raises(ValueError):
             measure(record, size=6)
+
+
+async def test_release_check_ignores_cross_order_row_numbers_but_detects_the_wrong_receipt():
+    batch = await run_arm(FIRST_SEED, ZOMBIE, "v2", size=2)
+    orders = verify_ledger(batch["ledger"])
+    for trial in batch["trials"]:
+        order = orders[f"{trial['index']}:pay:tool"]
+        events = trial["local"]["events"]
+        expected = signature(order, events)
+        receipt = next(e for e in events if e["kind"] == "tool.completed")
+        for row in order["debits"]:
+            row["id"] += 100
+        order["order"]["latest"] += 100
+        for op in order["operations"]:
+            op["debit_id"] += 100
+        receipt["receipt"] += 100
+        assert signature(order, events) == expected
+        receipt["receipt"] = order["order"]["latest"]
+        assert signature(order, events) != expected
+
+
+def test_queue_endpoint_ranks_per_order_finish_instead_of_adding_two_percentiles():
+    rows = [{"admit_us": 3000 * i, "elapsed_us": 3000 * (20 - i) + 100} for i in range(20)]
+    batch = {"seed": FIRST_SEED, "trials": rows, "window": CLEAN}
+    assert batch_origin_ms(batch) == 60.1
+    assert batch_origin_ms({**batch, "window": NO_SEND}) is None
+    for row, case in zip(rows, cases(FIRST_SEED, AFTER, 20), strict=True):
+        if case.policy == "non_idempotent":
+            row["elapsed_us"] *= 1000
+    assert batch_origin_ms({**batch, "window": AFTER}) == 60.1
+    assert batch_origin_ms(batch) > 60.1
 
 
 def test_bootstrap_is_on_paired_contrasts_with_sign_and_units_preserved():

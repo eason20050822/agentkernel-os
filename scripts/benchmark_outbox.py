@@ -30,7 +30,7 @@ from backend.chaos.outbox_bench import (
     seeds,
 )
 from backend.chaos.outbox_metrics import measure
-from backend.chaos.windows import NO_SEND
+from backend.chaos.windows import NO_SEND, ZOMBIE
 from backend.kernel.journal import encode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,7 +120,13 @@ async def collect(folder: Path) -> Path:
 
 
 def reconstruct(path: Path) -> dict:
-    from scripts.outbox_stats import aggregate, influence, round_series
+    from scripts.outbox_stats import (
+        aggregate,
+        batch_origin_ms,
+        influence,
+        race_orders,
+        round_series,
+    )
 
     def read(stream):
         line = stream.readline(2_000_000)
@@ -128,6 +134,8 @@ def reconstruct(path: Path) -> dict:
         return json.loads(line)
 
     measurements = {c: {a: [] for a in ARMS} for c in COHORTS}
+    batch_times = {c: {a: [] for a in ARMS} for c in COHORTS}
+    races: dict[int, dict] = {}
     with lzma.open(path, "rb") as archive:
         header = read(archive)
         require(header["design"] == DESIGN, "unexpected outbox study design")
@@ -140,6 +148,9 @@ def reconstruct(path: Path) -> dict:
                         "missing, reordered or mismatched study pair",
                     )
                     measurements[cohort][arm].append(measure(row))
+                    batch_times[cohort][arm].append(batch_origin_ms(row))
+                    if cohort == ZOMBIE and arm in ("v2", "v3"):
+                        races.setdefault(seed, {"seed": seed})[arm] = race_orders(row)
         footer = read(archive)
         require(not archive.read(1), "extra unpaired observations")
         require(
@@ -147,7 +158,9 @@ def reconstruct(path: Path) -> dict:
             < datetime.fromisoformat(footer["finished_utc"]),
             "invalid collection interval",
         )
-    result = aggregate(measurements, DESIGN)
+    result = aggregate(measurements, DESIGN, batch_times=batch_times)
+    # Display the same two ordinal orders in every round. Never select by magnitude.
+    result[ZOMBIE]["races"] = [races[s] for s in sorted(races)]
     # Retrospective diagnostic. No observations are removed from the primary estimates.
     for group, rows in measurements.items():
         metric = "decision_p95_us" if group == NO_SEND else "p95_us"

@@ -8,6 +8,8 @@ from collections import Counter
 from statistics import median
 
 from backend.chaos.ledger_audit import require
+from backend.chaos.outbox_bench import cases
+from backend.chaos.outbox_metrics import common, p95
 from backend.chaos.windows import ARMS
 
 RATES = {
@@ -18,6 +20,34 @@ RATES = {
 }
 LATENCIES = ("p95_us", "decision_p95_us", "wall_us")
 COUNTS = ("duplicates", "overwrites", "held_without_debit", "old_local_receipts")
+
+
+def race_orders(record: dict) -> dict:
+    """For each pause point retain the lowest index, never select on outcome."""
+    ledger = record["ledger"]
+    result = {}
+    for trial in record["trials"]:
+        cut = trial["stall"]
+        if cut in result:
+            continue
+        key = f"{trial['index']}:pay:tool"
+        (order,) = (r for r in ledger["orders"] if r["key"] == key)
+        (receipt,) = (e for e in trial["local"]["events"] if e["kind"] == "tool.completed")
+        result[cut] = {
+            "index": trial["index"],
+            "cents": order["cents"],
+            "debited": order["debited"],
+            "latest": order["latest"],
+            "accepted": receipt["receipt"],
+            "attempt": receipt["attempt"],
+            "worker1": trial["workers"][0],
+            "operations": [
+                {k: op[k] for k in ("generation", "token", "outcome", "debit_id", "code")}
+                for op in ledger["operations"]
+                if op["key"] == key
+            ],
+        }
+    return result
 
 
 def mean(values: list[int | float]) -> float:
@@ -104,7 +134,34 @@ def influence(rounds: dict[int, tuple[float, float]]) -> dict:
     }
 
 
-def aggregate(cohorts: dict, design: dict) -> dict:
+def batch_origin_ms(record: dict) -> float | None:
+    """Secondary endpoint. Add each order's own wait before ranking the finishes."""
+    orders = record["trials"]
+    plan = cases(record["seed"], record["window"], len(orders))
+    finish = p95(
+        [
+            row["admit_us"] + row["elapsed_us"]
+            for row, case in zip(orders, plan, strict=True)
+            if common(case)
+        ]
+    )
+    return finish / 1000 if finish is not None else None
+
+
+def queue_comparison(arms: dict, samples: list[list[int]]) -> dict | None:
+    """Same eligible orders, pairing and bootstrap draws as the in-service P95."""
+    if any(None in arm for arm in arms.values()):
+        return None
+    return {
+        "means": {name: round(mean(values), 4) for name, values in arms.items()},
+        "paired": {
+            ref: percentile_ci([b - a for a, b in zip(arms[ref], arms["v3"], strict=True)], samples)
+            for ref in ("standard", "v2")
+        },
+    }
+
+
+def aggregate(cohorts: dict, design: dict, *, batch_times: dict | None = None) -> dict:
     repeats = design["rounds"]
     rng = random.Random(design["bootstrap_seed"])
     samples = [
@@ -141,4 +198,6 @@ def aggregate(cohorts: dict, design: dict) -> dict:
             "arms": {a: totals(rows, columns[a]) for a, rows in arms.items()},
             "paired": paired,
         }
+        if batch_times is not None:
+            result[name]["batch_origin_ms"] = queue_comparison(batch_times[name], samples)
     return result
