@@ -121,5 +121,5 @@ python -m scripts.run_real_llm_recovery --model ".local/models/{MODEL}.gguf" --s
 python -m scripts.run_real_llm_recovery --verify --output-dir artifacts/real-llm
 ```
 
-本轮设备由上述参数指定。可按 `llama-server --list-devices` 选择 GPU，例如 `--device Vulkan0`。也可用 `AK_QWEN_GGUF` 和 `AK_LLAMA_SERVER` 指定路径。脚本只启动自己的回环服务，结束时关闭进程并移除临时密钥和实验数据库。新结果默认写入 `artifacts/real-llm/`。只有显式加 `--publish` 才重写本实验的归档和报告。权重不匹配、模型未就绪或证据不完整时直接失败，没有模拟器回退。
+本轮设备由上述参数指定。GPU 可用 `--device Vulkan0`，也可用 `AK_QWEN_GGUF` 和 `AK_LLAMA_SERVER` 指定路径。脚本先取得共享推理锁，再探测版本与设备，只启动自己的回环服务。结束时关闭进程、释放锁并移除临时密钥和实验数据库。新结果默认写入 `artifacts/real-llm/`。只有显式加 `--publish` 才重写本实验的归档和报告。权重不匹配、模型未就绪或证据不完整时直接失败，没有模拟器回退。
 """

@@ -19,12 +19,27 @@ from scripts.real_llm.worker import MODEL
 
 ARCHIVE = ROOT / "backend/chaos/real_llm_recovery.json"
 REPORT = ROOT / "docs/REAL_LLM_RECOVERY_REPORT.md"
+STUDY_V3 = ROOT / "backend/chaos/real_llm_outbox.json"
+
+
+def report_text(data: dict, report: Path) -> str:
+    if report == REPORT and STUDY_V3.is_file():
+        from scripts.real_llm.payment_audit import analyze as analyze_payments
+        from scripts.real_llm.payment_report import combine
+
+        study = json.loads(STUDY_V3.read_text(encoding="utf8"))
+        require(study["summary"] == analyze_payments(study), "stale payment evidence")
+        return combine(data, study)
+    return render(data)
 
 
 def verify(archive: Path = ARCHIVE, report: Path = REPORT) -> dict:
     data = json.loads(archive.read_text(encoding="utf-8"))
     require(data["summary"] == analyze(data), "published measurements are stale")
-    require(report.read_text(encoding="utf-8") == render(data), "Markdown does not match evidence")
+    require(
+        report.read_text(encoding="utf-8") == report_text(data, report),
+        "Markdown does not match evidence",
+    )
     return data
 
 
@@ -74,7 +89,7 @@ def main() -> None:
             print("Unverified observations kept in", failed, file=sys.stderr)
             raise
         text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-        for path, content in ((archive, text), (report, render(data))):
+        for path, content in ((archive, text), (report, report_text(data, report))):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8", newline="\n")
     data = verify(archive, report)

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import httpx
 
+from .gpu_lock import gpu_lock
 from .worker import GGUF_SHA256, MODEL
 
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -50,6 +51,13 @@ def engine(root: Path, model: Path, server: Path, device: str | None):
     """No external API, fake transport, inherited endpoint or shared server."""
     if file_hash(model) != GGUF_SHA256:
         raise ValueError("wrong Qwen2.5-Coder GGUF SHA-256")
+    # The version and device probes can load a GPU backend too.
+    with gpu_lock(), _locked_engine(root, model, server, device) as live:
+        yield live
+
+
+@contextmanager
+def _locked_engine(root: Path, model: Path, server: Path, device: str | None):
     with socket.socket() as sock:
         sock.bind((LOOPBACK, 0))
         port = sock.getsockname()[1]
@@ -132,8 +140,17 @@ def engine(root: Path, model: Path, server: Path, device: str | None):
         lines = (devices.stdout + devices.stderr).decode(errors="replace").splitlines()
         prefix = device + ": "
         metadata["device"] = next(
-            x.strip()[len(prefix) :].split(" (")[0] for x in lines if x.strip().startswith(prefix)
+            (
+                x.strip()[len(prefix) :].split(" (")[0]
+                for x in lines
+                if x.strip().startswith(prefix)
+            ),
+            "",
         )
+        if not metadata["device"]:
+            raise ValueError(
+                "requested inference device is not present in the llama.cpp device list"
+            )
     else:
         metadata["device"] = "CPU · 4 threads" if device == "cpu" else "auto"
     with (
@@ -181,8 +198,9 @@ def engine(root: Path, model: Path, server: Path, device: str | None):
 class Counter:
     """The worker never owns this clock or these request records."""
 
-    def __init__(self, upstream: httpx.Client):
+    def __init__(self, upstream: httpx.Client, *, capture_wire: bool = False):
         self.upstream = upstream
+        self.capture_wire = capture_wire
         self.token = secrets.token_hex(32)
         self.origin = time.perf_counter_ns()
         self.stage = ""
@@ -215,6 +233,9 @@ class Counter:
             headers={"Content-Type": "application/json", "Idempotency-Key": key},
         )
         entry.update(end_us=self.now(), status=response.status_code)
+        if self.capture_wire:
+            # Only public, generated examples. No endpoint or authorization headers.
+            entry.update(request_body=forwarded.decode(), response_body=response.content.decode())
         result = response.raise_for_status().json()
         choice = result["choices"][0]
         entry.update(
@@ -260,7 +281,7 @@ def counting_proxy(counter: Counter):
             self.wfile.write(result)
 
     with ThreadingHTTPServer((LOOPBACK, 0), Handler) as proxy:
-        thread = threading.Thread(target=proxy.serve_forever, daemon=True)
+        thread = threading.Thread(target=proxy.serve_forever, args=(0.025,), daemon=True)
         thread.start()
         try:
             yield proxy.server_port
