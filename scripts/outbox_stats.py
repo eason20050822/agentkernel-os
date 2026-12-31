@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 from collections import Counter
+from statistics import median
 
 from backend.chaos.ledger_audit import require
 from backend.chaos.windows import ARMS
@@ -61,6 +62,46 @@ def totals(rows: list[dict], columns: dict) -> dict:
     for name, (num, denom) in RATES.items():
         sums[name] = round(100 * data[num] / data[denom], 4) if data[denom] else None
     return sums
+
+
+def round_series(rows: dict, seeds: list[int], metric: str) -> dict:
+    """Columns for one 100-order replay at a time, in numeric seed order.
+
+    P95s stay in integer microseconds. Never sort an arm by its own timing.
+    The order used for the primary bootstrap remains the original tape order.
+    """
+    require(len(seeds) == len(set(seeds)), "duplicate round")
+    order = sorted(range(len(seeds)), key=seeds.__getitem__)
+    require(all(len(rows[arm]) == len(order) for arm in ARMS), "unpaired observations")
+    return {
+        "seeds": [seeds[i] for i in order],
+        "metric": metric,
+        "common": [rows["v3"][i]["common"] for i in order],
+        **{
+            arm: {
+                "time_us": [rows[arm][i][metric] for i in order],
+                "duplicates": [rows[arm][i]["duplicates"] for i in order],
+                "held": [rows[arm][i]["held"] for i in order],
+            }
+            for arm in ARMS
+        },
+    }
+
+
+def influence(rounds: dict[int, tuple[float, float]]) -> dict:
+    """Choose the pair with the largest absolute P95 gap, then measure its leverage."""
+    deltas = {seed: b - a for seed, (a, b) in rounds.items()}
+    peak = max(deltas, key=lambda seed: abs(deltas[seed]))
+    return {
+        "paired_mean_ms": round(mean(list(deltas.values())), 4),
+        "paired_median_ms": round(median(deltas.values()), 4),
+        "slower_rounds": sum(value > 0 for value in deltas.values()),
+        "total_rounds": len(rounds),
+        "max_abs_gap_seed": peak,
+        "peak_v2_ms": rounds[peak][0],
+        "peak_v3_ms": rounds[peak][1],
+        "mean_without_peak_ms": round(mean([v for k, v in deltas.items() if k != peak]), 4),
+    }
 
 
 def aggregate(cohorts: dict, design: dict) -> dict:

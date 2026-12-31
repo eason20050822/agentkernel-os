@@ -30,6 +30,7 @@ from backend.chaos.outbox_bench import (
     seeds,
 )
 from backend.chaos.outbox_metrics import measure
+from backend.chaos.windows import NO_SEND
 from backend.kernel.journal import encode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,7 +120,7 @@ async def collect(folder: Path) -> Path:
 
 
 def reconstruct(path: Path) -> dict:
-    from scripts.outbox_stats import aggregate
+    from scripts.outbox_stats import aggregate, influence, round_series
 
     def read(stream):
         line = stream.readline(2_000_000)
@@ -147,6 +148,17 @@ def reconstruct(path: Path) -> dict:
             "invalid collection interval",
         )
     result = aggregate(measurements, DESIGN)
+    # Retrospective diagnostic. No observations are removed from the primary estimates.
+    for group, rows in measurements.items():
+        metric = "decision_p95_us" if group == NO_SEND else "p95_us"
+        result[group]["rounds"] = round_series(rows, seeds(), metric)
+        if REPEATS > 1:
+            result[group]["sensitivity"] = influence(
+                {
+                    seed: (a[metric] / 1000, b[metric] / 1000)
+                    for seed, a, b in zip(seeds(), rows["v2"], rows["v3"], strict=True)
+                }
+            )
     return {
         **header,
         **footer,

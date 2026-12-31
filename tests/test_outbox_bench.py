@@ -15,7 +15,7 @@ from backend.chaos.outbox_bench import (
 )
 from backend.chaos.outbox_metrics import measure, p95
 from backend.chaos.windows import AFTER, ARMS, BEFORE, CLEAN, NO_SEND, ZOMBIE
-from scripts.outbox_stats import aggregate, percentile_ci
+from scripts.outbox_stats import aggregate, influence, percentile_ci
 
 
 def test_each_arm_order_at_each_cohort_position_twice():
@@ -106,6 +106,35 @@ def test_bootstrap_is_on_paired_contrasts_with_sign_and_units_preserved():
     assert percentile_ci([], draws) is None
 
 
+def test_tail_diagnostic_locates_a_large_negative_gap_without_removing_it():
+    pairs = {1: (1, 2), 2: (4, 6), 3: (15, 3)}
+    result = influence(pairs)
+    assert result["paired_mean_ms"] == -3 and result["paired_median_ms"] == 1
+    assert result["slower_rounds"] == 2 and result["total_rounds"] == len(pairs)
+    assert result["max_abs_gap_seed"] == 3 and result["mean_without_peak_ms"] == 1.5
+
+
+def test_round_drilldown_never_pairs_by_speed():
+    from scripts.outbox_stats import round_series
+
+    def observation(t, held):
+        return {"common": 3, "p95_us": t, "duplicates": 5 - held, "held": held}
+
+    rows = {
+        "standard": [observation(20, 0), observation(8, 0)],
+        "v2": [observation(10, 0), observation(60, 0)],
+        "v3": [observation(90, 2), observation(32, 1)],
+    }
+    series = round_series(rows, [22, 11], "p95_us")
+    assert series["seeds"] == [11, 22]
+    assert series["standard"]["time_us"] == [8, 20]
+    assert series["v2"]["time_us"] == [60, 10]
+    assert series["v3"]["time_us"] == [32, 90]
+    assert series["v3"]["held"] == [1, 2]
+    with pytest.raises(ValueError, match="duplicate round"):
+        round_series(rows, [11, 11], "p95_us")
+
+
 async def test_offline_rebuild_from_small_raw_archive(monkeypatch, tmp_path):
     from scripts import benchmark_outbox as bench
 
@@ -125,6 +154,15 @@ async def test_offline_rebuild_from_small_raw_archive(monkeypatch, tmp_path):
     summary, report = folder / "metrics.json", folder / "report.md"
     original = bench.publish_or_check(raw, summary, report, write=True)
     assert original["tasks_total"] == 5 * 3 * 6
+    for window, cohort in original["cohorts"].items():
+        columns = cohort["rounds"]
+        assert columns["seeds"] == [FIRST_SEED]
+        for arm in ARMS:
+            metrics = cohort["arms"][arm]
+            key = "decision_p95_ms" if window == NO_SEND else "p95_ms"
+            assert columns[arm]["time_us"][0] / 1000 == metrics[key]
+            assert columns[arm]["duplicates"] == [metrics["duplicates"]]
+            assert columns[arm]["held"] == [metrics["held"]]
     assert bench.publish_or_check(raw, summary, report, write=False) == original
     report.write_text("stale", encoding="utf8")
     with pytest.raises(ValueError, match="report drift"):

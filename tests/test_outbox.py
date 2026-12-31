@@ -16,7 +16,7 @@ from backend.kernel.durable import Runtime, WorkerKilled
 from backend.kernel.effects import RetryPolicy
 from backend.kernel.intent_log import AMBIGUOUS, PREPARED, RECONCILING, StaleFence
 from backend.kernel.journal import IntegrityError, digest
-from backend.kernel.outbox import Review, resolve
+from backend.kernel.outbox import Review, ReviewRequired, resolve
 from backend.kernel.side_effects import Proof
 from backend.kernel.store import EventStore
 from backend.kernel.tools import ToolError
@@ -434,3 +434,114 @@ async def test_materialized_outbox_is_checked_on_full_replay(tmp_path, mutation)
         )
         with pytest.raises(IntegrityError, match="outbox"):
             db.replay("0")
+
+
+@pytest.mark.parametrize(
+    ("contract", "decision", "output"),
+    [
+        ("review", "CONFIRMED", None),
+        ("review", "CONFIRMED", "  "),
+        ("review", "COMPENSATED", "invented"),
+        ("review", "NOT_APPLIED", "invented"),
+        ("proof", "APPLIED", ""),
+        ("proof", "UNKNOWN", "invented"),
+        ("proof", "ABSENT_FENCED", "invented"),
+    ],
+)
+def test_only_a_positive_decision_can_supply_a_nonempty_receipt(contract, decision, output):
+    with pytest.raises(ValidationError):
+        if contract == "review":
+            Review(
+                actor="staff",
+                evidence_ref="external-ticket",
+                decision=decision,
+                fencing_token=5,
+                output=output,
+            )
+        else:
+            Proof(
+                status=decision,
+                idempotency_key="r:pay:tool",
+                request_hash="0" * 64,
+                fencing_token=5,
+                output=output,
+            )
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+async def test_no_dispatch_with_altered_identity_action_or_unconfirmed_proof(tmp_path, policy):
+    class Parked(Adapter):
+        async def execute(self, request):
+            self.executions.append(request)
+            raise WorkerKilled("payment")
+
+    step = payment(policy).steps[0]
+    api = Parked()
+    with EventStore(tmp_path / "db") as db:
+        runtime = engine(db, api)
+        with pytest.raises(WorkerKilled):
+            await runtime.run(payment(policy), run_id="0", recover=False)
+        (old,) = api.executions
+        with db.edit("0") as tx:
+            tx.append("run.recovered", payload={"completed": []})
+        before = db.events()
+        with pytest.raises(StaleFence):
+            db.check_dispatch("0", "pay", old.identity, "execute")
+        with pytest.raises(IntegrityError, match="policy mismatch"):
+            runtime.outbox.prepare(
+                "0",
+                step.model_copy(
+                    update={"side_effect": "queryable" if policy != "queryable" else "idempotent"}
+                ),
+                {},
+            )
+        if policy == "non_idempotent":
+            with pytest.raises(ReviewRequired, match="non_idempotent"):
+                runtime.outbox.prepare("0", step, {})
+            assert db.events() == before
+            return
+        req, action = runtime.outbox.prepare("0", step, {})
+        before = db.events()
+        for k, value in (
+            ("request_hash", "0" * 64),
+            ("idempotency_key", "other:pay:tool"),
+            ("fencing_token", old.fencing_token),
+        ):
+            with pytest.raises(StaleFence, match="authorized request"):
+                db.check_dispatch("0", "pay", {**req.identity, k: value}, action)
+        with pytest.raises(StaleFence, match="wrong dispatch action"):
+            await runtime.outbox.dispatch("0", step, req, "execute")
+        unknown = Proof(**req.identity, status="UNKNOWN")
+        with pytest.raises(ReviewRequired, match="unknown_outcome"):
+            runtime.outbox.commit("0", step, req, unknown, action, 1)
+        assert db.events() == before and api.executions == [old] and not api.queries
+        assert db.replay("0")["status"] == "running"
+
+
+async def test_receipt_cas_losing_its_projection_rolls_back_entire_event(tmp_path):
+    """A concurrent projection mismatch cannot leave a receipt or unlock a child."""
+    ready, resume = asyncio.Event(), asyncio.Event()
+
+    class Waiting(Adapter):
+        async def execute(self, request):
+            ready.set()
+            await resume.wait()
+            return await super().execute(request)
+
+    path = tmp_path / "db"
+    with EventStore(path) as db, EventStore(path) as other:
+        api = Waiting()
+        run = engine(db, api)
+        task = asyncio.create_task(run.run(payment(), run_id="0"))
+        await asyncio.wait_for(ready.wait(), timeout=5)
+        original = other.events()
+        other.db.execute("UPDATE side_effect_outbox SET attempt=attempt+1")
+        resume.set()
+        with pytest.raises(StaleFence, match="compare-and-swap"):
+            await asyncio.wait_for(task, timeout=5)
+        assert original == other.events()
+        assert "tool.completed" not in kinds(db)
+        assert run.provider.calls == 0 and len(api.executions) == 1
+        with pytest.raises(IntegrityError, match="outbox"):
+            await engine(other, api).recover_pending()
+        assert len(api.executions) == 1 and not api.queries
