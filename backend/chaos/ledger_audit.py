@@ -12,7 +12,7 @@ def require(condition: object, message: str) -> None:
         raise ValueError(message)
 
 
-def verify_ledger(snapshot: dict) -> dict[str, dict]:
+def verify_ledger(snapshot: dict, *, generations: int = 2) -> dict[str, dict]:
     """Validate the closed, provisioned study workload, not arbitrary client traffic."""
     orders = {}
     for order in snapshot["orders"]:
@@ -36,7 +36,9 @@ def verify_ledger(snapshot: dict) -> dict[str, dict]:
         token = op["token"]
         require(fence == op["before_fence"], "broken fence history")
         require(
-            op["generation"] in (1, 2) and op["action"] in {"execute", "reconcile"},
+            type(op["generation"]) is int
+            and 1 <= op["generation"] <= generations
+            and op["action"] in {"execute", "reconcile"},
             "invalid generation or verb",
         )
         require(re.fullmatch("[0-9a-f]{64}", op["request_hash"]), "invalid command digest")

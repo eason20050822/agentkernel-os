@@ -44,6 +44,9 @@ jobs:
           python -m scripts.verify_recordings
           python -m scripts.publish_comparisons
           python -m scripts.run_real_llm_recovery --verify
+          python -m scripts.benchmark_outbox --check
+          python -m scripts.batch_outbox --check
+          python -m scripts.run_study_v3 --check
 
   frontend:
     name: Node 24 and Chromium
