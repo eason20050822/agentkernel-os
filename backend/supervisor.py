@@ -12,7 +12,7 @@ from .chaos.metrics import BenchConfig
 from .fleet import Fleet
 from .kernel.durable import Runtime
 from .kernel.intent_log import StaleFence
-from .kernel.journal import QUIESCENT, Doc
+from .kernel.journal import FINAL, QUIESCENT, Doc
 from .kernel.outbox import terminate
 from .kernel.store import EventStore
 
@@ -60,13 +60,21 @@ class Supervisor:
 
     async def cancel(self, run_id: str) -> Doc:
         task = self.tasks.get(run_id)
+        # For a marked run, persist the stop and revoke outstanding senders
+        # before any await. A process exit during child drain cannot undo it.
+        marked = bool(self.store.get(run_id)["state"].get("side_effects"))
+        if marked:
+            with self.store.edit(run_id) as tx:
+                if tx.state["status"] not in FINAL:
+                    terminate(tx, "run.cancelled", reason="user")
         if task is not None:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
-        with self.store.edit(run_id) as tx:
-            if tx.state["status"] not in QUIESCENT:
-                terminate(tx, "run.cancelled", reason="user")
+        if not marked:
+            with self.store.edit(run_id) as tx:
+                if tx.state["status"] not in QUIESCENT:
+                    terminate(tx, "run.cancelled", reason="user")
         return {"run_id": run_id, "status": self.store.get(run_id)["status"]}
 
     async def shutdown(self) -> None:

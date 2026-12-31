@@ -169,6 +169,8 @@ def render(data: dict) -> str:
 
 本页专测外部写操作，用独立 SQLite 沙箱账本逐笔计数，全程没有真实资金流转。大样本使用可控的 Worker 中断与并发屏障，[7B 实机报告](REAL_LLM_RECOVERY_REPORT.md#study-v3) 另用 Windows 强杀独立进程。
 
+此页使用保留用户取消决定后的完整复跑。修复前的[第一轮报告和原件](https://github.com/eason20050822/agentkernel-os/blob/8af8a4f8524eabb8fb553a0864fe14f6e3cb1d7c/docs/OUTBOX_BENCHMARK_REPORT.md)独立封存。当时无故障共同 P95 配对差为 +7.94 ms，已扣账混合组为 +1.12 ms。两次都保留全部轮次，不合并延迟，也不把两次差异归因于修复本身。见[复跑原因](OUTBOX_PROTOCOL.md#复跑记录)。
+
 ## 账本给出的结论
 
 - **已入账、未记回执**的 {n:,} 单中，v2 多记 {v2["duplicates"]:,} 笔，合计 {v2["duplicate_cents"]:,} 沙箱分，v3 多记 {v3["duplicates"]:,} 笔。v3 对账取回 {v3["reconciled"]:,} 份回执，同键重发取回 {v3["idempotent_replays"]:,} 份，另有 {v3["held"]:,} 单停在人工队列。自动完成率为 {pct(v3["completion_pct"])}。

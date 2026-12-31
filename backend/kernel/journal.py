@@ -27,10 +27,11 @@ RUN_TRANSITIONS = {
     "run.started": ({"pending"}, "running"),
     "run.crashed": ({"running"}, "crashed"),
     "run.recovered": ({"running", "crashed"}, "running"),
-    "run.failed": ({"running", "crashed", "pending"}, "failed"),
+    "run.failed": ({"running", "crashed", "pending", AMBIGUOUS}, "failed"),
     "run.cancelled": ({"running", "crashed", "pending", AMBIGUOUS}, "cancelled"),
     "run.completed": ({"running"}, "completed"),
     "run.suspended": ({"running", "crashed"}, AMBIGUOUS),
+    "run.stop_requested": ({AMBIGUOUS}, AMBIGUOUS),
     # A verified operator decision is a fresh admission, not another crash.
     "run.reviewed": ({AMBIGUOUS}, "pending"),
 }
@@ -80,9 +81,22 @@ def apply(state: Doc, event: Doc) -> None:
             outstanding = pending_effects(state)
             if not outstanding or any(r["phase"] != AMBIGUOUS for r in outstanding.values()):
                 raise IntegrityError("suspension requires a durable review queue")
+        if kind == "run.stop_requested":
+            if (
+                data.get("terminal") not in {"run.cancelled", "run.failed"}
+                or "stop_after_review" in state
+                or not pending_effects(state)
+            ):
+                raise IntegrityError("invalid stop during review")
+            state["stop_after_review"] = {"terminal": data["terminal"], "seq": seq}
         if (destination in FINAL or kind == "run.reviewed") and state.get("side_effects"):
             if pending_effects(state):
                 raise IntegrityError("unresolved side effects")
+            stop = state.get("stop_after_review")
+            if stop and kind != stop["terminal"]:
+                raise IntegrityError("review cannot override a stop")
+            if state["status"] == AMBIGUOUS and kind == "run.failed" and not stop:
+                raise IntegrityError("missing deferred failure")
             for field in state["side_effects"]:
                 info = state["steps"].get(field, {})
                 if kind == "run.completed" and "completed" not in info:

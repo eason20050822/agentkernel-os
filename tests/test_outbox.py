@@ -381,6 +381,54 @@ async def test_changed_destination_cannot_silently_redirect_a_retry(tmp_path, po
         assert not api.executions and not api.queries
 
 
+@pytest.mark.parametrize("when", ["sending", "reviewing"])
+async def test_manual_confirmation_cannot_resurrect_user_cancel_after_restart(tmp_path, when):
+    dbfile = tmp_path / "db"
+    in_flight = asyncio.Event()
+    durable_in_finalizer = []
+
+    class Lost(Adapter):
+        async def execute(self, request):
+            self.executions.append(request)
+            in_flight.set()
+            if when == "reviewing":
+                raise ToolError("unknown")
+            try:
+                await asyncio.Event().wait()
+            finally:
+                with EventStore(dbfile) as reader:
+                    durable_in_finalizer.append(reader.replay("0")["stop_after_review"])
+
+    adapter = Lost()
+    with EventStore(dbfile) as store:
+        s = Supervisor(engine(store, adapter))
+        store.create(payment("non_idempotent"), run_id="0")
+        s.start("0")
+        await asyncio.wait_for(in_flight.wait(), timeout=5)
+        if when == "reviewing":
+            await asyncio.gather(*s.tasks.values())
+            assert store.review_queue()
+        assert (await s.cancel("0"))["status"] == AMBIGUOUS
+        assert (await s.cancel("0"))["status"] == AMBIGUOUS
+        assert kinds(store).count("run.stop_requested") == 1
+        stop = store.replay("0")["stop_after_review"]
+        assert stop["terminal"] == "run.cancelled"
+        assert durable_in_finalizer == ([stop] if when == "sending" else [])
+        await s.shutdown()
+    with EventStore(dbfile) as store:
+        (row,) = store.review_queue()
+        assert not store.pending()
+        assert resolve(store, "0", "pay", review(row)) == "cancelled"
+        assert not store.review_queue()
+        assert await engine(store, adapter).recover_pending() == []
+        state = store.replay("0")
+        assert state["status"] == "cancelled" and "send" not in state["steps"]
+        assert state["steps"]["pay"]["outbox"]["phase"] == "COMMITTED"
+        assert "llm.started" not in kinds(store) and "run.reviewed" not in kinds(store)
+        assert store.events()[-1]["payload"] == {"reason": "user"}
+        assert len(adapter.executions) == 1
+
+
 async def test_missing_adapter_and_recovery_limit_never_bury_unknown_debit(tmp_path):
     class Lost(Adapter):
         async def execute(self, request):
@@ -396,6 +444,12 @@ async def test_missing_adapter_and_recovery_limit_never_bury_unknown_debit(tmp_p
         await engine(db, Adapter(), retry=RetryPolicy(recoveries=0)).execute("b")
         assert len(db.review_queue()) == 2
         assert all(db.replay(rid)["status"] == AMBIGUOUS for rid in ["a", "b"])
+        a, b = db.review_queue()
+        assert resolve(db, "b", "pay", review(b)) == "failed"
+        assert db.replay("b")["status"] == "failed"
+        assert db.events("b")[-1]["payload"]["reason"] == "recovery_limit"
+        assert resolve(db, "a", "pay", review(a)) == "pending"
+        assert db.pending() == ["a"]
 
 
 def test_wire_compatibility_and_invalid_tool_contracts(tmp_path):

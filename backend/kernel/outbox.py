@@ -52,7 +52,12 @@ def terminate(tx: WriteBatch, kind: str, **payload) -> None:
     """Never hide an uncertain write under an ordinary failure/cancellation."""
     state = tx.state
     if state.get("side_effects") and pending_effects(state):
-        suspend(tx, payload["reason"])
+        if state["status"] != AMBIGUOUS:
+            suspend(tx, payload["reason"])
+        # An operator confirms what happened at the receiver. This does not
+        # revoke a user cancellation or authorize a failed DAG to run again.
+        if "stop_after_review" not in state:
+            tx.append("run.stop_requested", payload={"terminal": kind, **payload})
     else:
         tx.append(kind, payload=payload)
 
@@ -106,7 +111,13 @@ def resolve(store: EventStore, run_id: str, step: str, review: Review) -> str:
         else:
             tx.append("SIDE_EFFECT_CLOSED", step, {**data, "decision": review.decision})
         if not pending_effects(tx.state):
-            if any(
+            if stop := tx.state.get("stop_after_review"):
+                request = tx.event(stop["seq"])["payload"]
+                tx.append(
+                    stop["terminal"],
+                    payload={k: v for k, v in request.items() if k != "terminal"},
+                )
+            elif any(
                 s.get("outbox", {}).get("phase") in {"COMPENSATED", "NOT_APPLIED"}
                 for s in tx.state["steps"].values()
             ):
