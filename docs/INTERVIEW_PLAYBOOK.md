@@ -2,9 +2,11 @@
 
 **开场可以从一次中断讲起。** 一个 12 步的故障分析 Agent 已经拿到模型答案，进程却在提交步骤前退出。重跑整张图会重复花钱，只记「步骤完成」又会丢掉刚拿到的答案。这个项目把工具回执、模型回执和步骤提交分开记录，让单机运行时能从已提交的事实继续执行，也让每笔模拟费用都能追溯到具体尝试。
 
-**口径**　[主实验](CHAOS_BENCHMARK_REPORT.md) 于 2026-12-29 01:17:44 UTC 开始。三组各跑 100 个十二步 DAG，24 执行槽，模型 20–50 ms，工具 3 ms。另有 4 对标准负载版本对照、4 个种子的高延迟调优和 6 对独立复测。延迟取本机实跑，token 与费用用模拟器及示例单价估算。所有配对百分比先算同种子相对变化，再取中位数。流程完成率不衡量模型答案质量。
+**口径**　[主实验](CHAOS_BENCHMARK_REPORT.md) 于 2026-12-29 01:17:44 UTC 开始。三组各跑 100 个十二步 DAG，24 执行槽，模型 20–50 ms，工具 3 ms。另有 4 对标准负载版本对照、4 个种子的高延迟调优和 6 对独立复测。延迟取本机实跑，token 与费用用模拟器及示例单价估算。这份 v2 报告的配对百分比先算同种子相对变化，再取中位数。流程完成率不衡量模型答案质量。
 
-**补充口径**　[Qwen2.5-Coder 7B 实证](REAL_LLM_RECOVERY_REPORT.md) 采用本机 4 线程 CPU、量化模型、独立 HTTP 代理与真实 OS 强杀。它是一次六步运行和独立对照，秒数与 Token 均来自该次采集。历史 19,200 条记录来自 32 对模拟负载，不能说成 19,200 个独立种子。
+**v2 实机口径**　[Qwen2.5-Coder 7B 实证](REAL_LLM_RECOVERY_REPORT.md#study-v2) 采用本机 4 线程 CPU、量化模型、独立 HTTP 代理与真实 OS 强杀。它是一次六步运行和独立对照，秒数与 Token 均来自该次采集。历史 19,200 条记录来自 32 对模拟负载，不能说成 19,200 个独立种子。
+
+**v3 口径**　[账本压测](OUTBOX_BENCHMARK_REPORT.md)每轮 100 单，三种实现共用订单和故障计划。按 72 轮配对差的均值计算开销，置信区间按整轮重采样。另做 [Study v3](REAL_LLM_RECOVERY_REPORT.md#study-v3)，把六步工作流停在网关已入账、本地还没有工具回执的一刻。两项实验中的金额都属于隔离沙箱。
 
 ## 三套 STAR 项目经历
 
@@ -23,14 +25,14 @@
 
 ### 阿里巴巴 AI Infra 实习方向 · 工作流可靠性
 
-> **AgentKernel-OS｜持久化执行**　用 SQLite WAL 分开提交工具、模型回执和步骤状态，实现故障恢复与检查点分叉。默认 100 任务实验中恢复 31 次，重复成功模型/工具调用从标准重试的 264/181 次降至 0/0，逐条核验 11,548 个事件。另用 Qwen2.5-Coder 7B 完成六步强杀演练，外部代理确认前三步零重发，一次续传比同输入从头重跑少等 40.87 秒。
+> **AgentKernel-OS｜外部写入恢复**　实现 SQLite WAL 两阶段 Outbox、代次围栏、查单恢复与人工裁决。模拟网关已扣账但本地缺回执，72 轮各 100 单，对照组重复入账 5,449 笔，v3 为 0。3,605 笔查单回填，1,844 笔转人工。另用本机 Qwen2.5-Coder 7B、两路 HTTP 日志和真实进程强杀复核崩溃窗口。
 
 | STAR | 面试展开 |
 | --- | --- |
-| S 情境 | 提供方已经返回，工作进程却在提交步骤时退出。从头重试会重复执行此前成功的调用。 |
+| S 情境 | 网关已经扣款，进程却在提交本地回执前退出。数据库里查不到成功记录，重试一次就可能再扣一次。 |
 | T 目标 | 让恢复程序判断哪些步骤可跳过、哪些回执可复用、何时必须向外部服务核对结果。 |
-| A 行动 | 用唯一索引和短事务保护回执，冻结步骤输入，按事件重建状态。用只读连接和库外调用日志旁证两次真实子进程终止。 |
-| R 结果 | 默认组与 Retry 均完成 100/100，成功 P95 分别为 2.27 s 和 3.30 s。独立子进程测试三步共六个成功操作键。远端已执行而本地未提交时仍依赖下游去重。[进程测试](../tests/test_process_recovery.py) |
+| A 行动 | 发包前提交意图，接管时提高代次。可查询的先查账，按键去重的取原回执，两者都不支持的挂起。用独立账本数实际入账笔数。 |
+| R 结果 | 该故障组自动完成 5,356/7,200，代价是其余订单需要人工确认。无故障时共同样本的 P95 配对差为 +15.89 ms（95% 区间 −1.81 至 +45.18 ms），差值按 v3 减 v2 计算。[原始记录与口径](OUTBOX_BENCHMARK_REPORT.md) |
 
 ### 腾讯 AI Infra 实习方向 · 长程上下文与调试
 
@@ -49,7 +51,7 @@
 
 Temporal 重新执行确定性的 Workflow 逻辑，使生成的命令与已有历史相匹配。外部请求放进 Activity，重放遇到已完成的调用时读取历史结果。调换启动定时器与调用 Activity 的顺序，旧历史就可能无法匹配。[Temporal 的确定性约束](https://docs.temporal.io/workflow-definition#deterministic-constraints)
 
-这里重放的是显式事件。`EventStore.replay` 从空状态依序调用 `apply`，不运行模型或工具。`Runtime._begin` 再提取已完成节点，调度器只推进剩余 DAG。这个单机原型不恢复任意 Python 调用栈，也没有实现 Temporal 的通用命令匹配协议。[回放](../backend/kernel/store.py#L415) · [恢复入口](../backend/kernel/durable.py#L207)
+这里重放的是显式事件。`EventStore.replay` 从空状态依序调用 `apply`，不运行模型或工具。`Runtime._begin` 再提取已完成节点，调度器只推进剩余 DAG。这个单机原型不恢复任意 Python 调用栈，也没有实现 Temporal 的通用命令匹配协议。[回放](../backend/kernel/store.py#L535) · [恢复入口](../backend/kernel/durable.py#L225)
 
 ### Q02　同一步先调工具再调模型，在哪个时刻崩溃会改变恢复动作？
 
@@ -57,28 +59,29 @@ Temporal 重新执行确定性的 Workflow 逻辑，使生成的命令与已有�
 
 | 已提交记录 | 恢复动作 |
 | --- | --- |
-| `step.started`，工具尚无成功回执 | 复用冻结的上下文，尝试工具。若只看到 `tool.started`，远端结果仍可能未知。 |
+| `step.started`，写操作尚未准备 | 复用冻结的上下文，先准备再发包。未标记的只读工具走原调用路径。 |
+| `INTENT_PREPARED`，尚无 `tool.completed` | 已经可能入账。按工具能力选同键重放、先查单或转人工，见 Q34。 |
 | `tool.completed`，模型尚无成功回执 | 直接读取工具输出，进入模型阶段。 |
 | `llm.completed`，尚无 `step.completed` | 读取两份回执，继续提交内存和步骤结果，不再请求模型。 |
 | `step.completed` | 把结果交给调度器满足依赖，跳过整个节点。 |
 
-主实验的 `worker_kill` 在第三处注入。把故障点前移到远端已返回、本地回执未提交的窗口，会改变结论。[节点提交](../backend/kernel/durable.py#L98) · [工具回执](../backend/kernel/effects.py#L82) · [模型回执](../backend/kernel/effects.py#L161)
+主实验的 `worker_kill` 在第三处注入。把故障点前移到远端已返回、本地回执未提交的窗口，会改变结论。[节点提交](../backend/kernel/durable.py#L100) · [工具回执](../backend/kernel/effects.py#L85) · [模型回执](../backend/kernel/effects.py#L177)
 
 ### Q03　两个并行分支先后完成，恢复时如何避免把晚到的数据塞进原请求？
 
-首次执行用 `TopologicalSorter` 计算祖先集合，全文检索只对可见祖先排序。`window` 先放固定页，再考虑超长首选页的证据摘录，随后按规格顺序填入可容纳的驻留祖先。工具依赖另从已完成节点取值。`step.started` 保存实际拼出的 `context`，再次进入时直接读回。即使另一分支后来换入新页，也不会改写这次输入。[祖先集合](../backend/kernel/durable.py#L37) · [输入准备](../backend/kernel/durable.py#L52)
+首次执行用 `TopologicalSorter` 计算祖先集合，全文检索只对可见祖先排序。`window` 先放固定页，再考虑超长首选页的证据摘录，随后按规格顺序填入可容纳的驻留祖先。工具依赖另从已完成节点取值。`step.started` 保存实际拼出的 `context`，再次进入时直接读回。即使另一分支后来换入新页，也不会改写这次输入。[祖先集合](../backend/kernel/durable.py#L39) · [输入准备](../backend/kernel/durable.py#L54)
 
 这里要区分两种确定性。兄弟节点的正文不会直接成为隐式输入，但它们共用内存预算，竞争仍可能影响首次驻留集合。两次全新运行未必得到相同上下文。要消除这种影响，可给每条分支建立单独视图，并在汇合点规定合并顺序。
 
 ### Q04　进程在指数退避期间重启，能精确接着睡完剩余时间吗？
 
-不能。`_backoff` 先写 `retry.scheduled`，再调用 `asyncio.sleep`。已经开始的工具和模型尝试数随事件持久化，恢复后会接着计数，但调度器不会重建定时器来等待剩余时间。路由重试计数还局限在当次 `_route` 调用内。[退避实现](../backend/kernel/effects.py#L70) · [尝试计数](../backend/kernel/journal.py#L90)
+不能。`_backoff` 先写 `retry.scheduled`，再调用 `asyncio.sleep`。已经开始的工具和模型尝试数随事件持久化，恢复后会接着计数，但调度器不会重建定时器来等待剩余时间。路由重试计数还局限在当次 `_route` 调用内。[退避实现](../backend/kernel/effects.py#L73) · [尝试计数](../backend/kernel/journal.py#L143)
 
 如果要求跨重启保持退避，我会在事件中持久化下次允许执行的时间、阶段和尝试编号。恢复先核对是否已有后续成功回执，再把未到期的任务放进延迟队列。Temporal 的 Activity 重试机制会跨 Worker 崩溃跟踪退避，这是可对照的能力。[Temporal Activity 重试策略](https://docs.temporal.io/activity-definition#activity-retry-policy)
 
 ### Q05　修改工作流代码后，旧任务还能安全续跑吗？
 
-`RunSpec` 声明 `schema_version=1`，创建事件保存规格摘要，完整回放会核对规格。这能发现记录与规格不一致，无法证明新版本的路由、工具或投影函数仍遵守旧语义。例如改变尚未完成节点的路由阈值，旧日志可以完整通过，下一次推理档位却可能变化。[规格约束](../backend/models.py#L65) · [完整性检查](../backend/kernel/store.py#L439)
+`RunSpec` 声明 `schema_version=1`，创建事件保存规格摘要，完整回放会核对规格。这能发现记录与规格不一致，无法证明新版本的路由、工具或投影函数仍遵守旧语义。例如改变尚未完成节点的路由阈值，旧日志可以完整通过，下一次推理档位却可能变化。[规格约束](../backend/models.py#L72) · [完整性检查](../backend/kernel/store.py#L559)
 
 我会为事件格式、投影规则和执行策略分别保留版本，用旧日志样本跑回放测试，另在中断点恢复后比较下一条待执行操作及输入。旧任务继续绑定相容的执行器，新任务再启用新策略。这是升级方案，现有规格版本本身没有完成这些工作。 实际兼容案例见 [永久失败回执](../tests/test_terminal_receipt.py)。没有 `retryable` 标志的旧事件保持原投影，新事件显式拒绝重试时保存 `terminal_failure`，即使在 `run.failed` 前退出也不会重新发起被拒请求。
 
@@ -86,35 +89,35 @@ Temporal 重新执行确定性的 Workflow 逻辑，使生成的命令与已有�
 
 ### Q06　有了 runs.state，为什么还需要事件日志、检查点和回执？
 
-`runs.state` 服务快速读取，保存当前状态、计数和回执指针。事件日志能解释一次失败如何发生，回执提供可复用的原始输出。`step.started` 还把应用该事件前的状态存进 `checkpoints`，供分叉使用。恢复已有任务时则要保留这个步骤开始后已经提交的进展。[写入批次](../backend/kernel/store.py#L83) · [状态投影](../backend/kernel/journal.py#L63)
+`runs.state` 服务快速读取，保存当前状态、计数和回执指针。事件日志能解释一次失败如何发生，回执提供可复用的原始输出。`step.started` 还把应用该事件前的状态存进 `checkpoints`，供分叉使用。恢复已有任务时则要保留这个步骤开始后已经提交的进展。[写入批次](../backend/kernel/store.py#L92) · [状态投影](../backend/kernel/journal.py#L72)
 
 一次完整回放会遍历该运行的全部事件，遇到检查点和内存镜像还要读表核验。长历史可以定期生成可信快照，加速日常恢复，同时保留全量离线审计。只验证快照之后的后缀会减少对更早损坏的检测覆盖。
 
 ### Q07　事件已插入、运行状态还没更新就断进程，会留下半个提交吗？
 
-`EventStore.edit` 用 `BEGIN IMMEDIATE` 开启写事务。批内分配全局序号，投影、事件、检查点和同连接的内存写入共享事务，退出前 `flush` 更新运行表。外部调用在事务外等待。模拟异常的单测同时检查回滚后的日志、投影和归档。[事务边界](../backend/kernel/store.py#L227) · [回滚测试](../tests/test_store.py#L67) [失败批次回归](../tests/test_write_batch.py) 还验证了业务代码吞掉写入异常时，整批仍须回滚。
+`EventStore.edit` 用 `BEGIN IMMEDIATE` 开启写事务。批内分配全局序号，投影、事件、检查点和同连接的内存写入共享事务，退出前 `flush` 更新运行表。外部调用在事务外等待。模拟异常的单测同时检查回滚后的日志、投影和归档。[事务边界](../backend/kernel/store.py#L256) · [回滚测试](../tests/test_store.py#L67) [失败批次回归](../tests/test_write_batch.py) 还验证了业务代码吞掉写入异常时，整批仍须回滚。
 
-文件库使用 WAL，同一时刻只有一个写者。应用配置默认 `full_sync=True`，本次基准直接构造 `EventStore`，使用 `NORMAL`。后者在断电或硬重启时可能丢掉最近的提交。进程被终止和主机断电应分开验证。[SQLite WAL 官方说明](https://www.sqlite.org/wal.html) · [应用默认值](../backend/config.py#L41) · [基准建库](../backend/chaos/experiment.py#L192) · [同步模式](../backend/kernel/store.py#L193)
+文件库使用 WAL，同一时刻只有一个写者。应用配置默认 `full_sync=True`，v2 模拟基准直接构造 `EventStore`，使用 `NORMAL`。v3 的持久化对照组和独立账本都使用 `FULL`。后者在断电或硬重启时可能丢掉最近的提交。进程被终止和主机断电应分开验证。[SQLite WAL 官方说明](https://www.sqlite.org/wal.html) · [应用默认值](../backend/config.py#L41) · [基准建库](../backend/chaos/experiment.py#L192) · [同步模式](../backend/kernel/store.py#L207)
 
 ### Q08　唯一索引和稳定幂等键能否保证外部操作 exactly-once？
 
 只能保证指定类型的本地回执在同一 `run_id + step + kind` 下至多一条。`Effects` 复用 `run_id:step:llm` 或 `run_id:step:tool`，HTTP 适配器发送 `Idempotency-Key`。如果远端完成写入而本地没收到回执，重试可能再次生效。切换端点还可能跨过去重范围。[唯一索引](../backend/kernel/schema.sql#L52) · [HTTP 适配器](../backend/providers/openai_compatible.py#L189)
 
-当前工具只读。接入真实写操作时，应由下游在同一事务内记录业务键、请求摘要和结果，重复请求返回旧结果，同键异参拒绝处理。跨运行重复提交还需要稳定的业务键。下游不支持幂等时，超时后先查询或对账，避免盲目重发。[工具契约](../backend/kernel/tools.py#L16) · [Temporal 对 Activity 幂等性的说明](https://docs.temporal.io/activity-definition#idempotency)
+默认工具只读。写操作需要显式注入 [SideEffectAdapter](../backend/kernel/side_effects.py)。沙箱网关把扣账、代次、回执、流水一起提交。幂等模式重复请求返回旧结果，同键异参拒绝。可查模式优先查单。两种能力都没有时，未决意图禁止自动重发。跨运行重复提交还要由业务层提供稳定订单身份。[工具契约](../backend/kernel/tools.py#L16) · [Temporal 对 Activity 幂等性的说明](https://docs.temporal.io/activity-definition#idempotency)
 
 ### Q09　数据库本来就禁止重复回执，怎样独立验证「零重复」？
 
 内核统计按每个任务、步骤、操作类型数第二次及以后的成功完成，失败后首次成功不算重复。汇总还比对模拟器与工具的总调用数。这足以描述本次注入结果，单靠成功事件数量无法排除库外重复副作用。[重复计数](../backend/chaos/experiment.py#L63) · [调用总量核对](../backend/chaos/experiment.py#L144) 本次主实验核对了 93 次模拟器调用和 834 次工具调用。
 
-更强的证据来自独立子进程测试。模拟工具和模型成功后先把键写入库外 `.calls` 文件并同步落盘。父进程从只读连接确认上一个回执已提交，再终止正处于下一笔写事务的子进程。重启后逐项检查三步共六个成功键及顺序。这个测试仍没覆盖远端成功而回执未提交的窗口。[独立记录](../tests/helpers/crash_worker.py#L16) · [中断和断言](../tests/test_process_recovery.py#L90)
+更强的证据来自独立子进程测试。模拟工具和模型成功后先把键写入库外 `.calls` 文件并同步落盘。父进程从只读连接确认上一个回执已提交，再终止正处于下一笔写事务的子进程。重启后逐项检查三步共六个成功键及顺序。这个历史测试只验证本地已有回执的情况。[独立记录](../tests/helpers/crash_worker.py#L16) · [中断和断言](../tests/test_process_recovery.py#L90)
 
-再看[本地 7B 的独立代理记录](../backend/chaos/real_llm_recovery.json)。这里按每个 `run_id:step:llm` 实际转发的 POST 数核对请求，在 Worker 外面保留证据。恢复进程的内存缓存从空开始，代理自身没有结果缓存。详见 Q32。
+再看[本地 7B 的独立代理记录](../backend/chaos/real_llm_recovery.json)。这里按每个 `run_id:step:llm` 实际转发的 POST 数核对请求，在 Worker 外面保留证据。恢复进程的内存缓存从空开始，代理自身没有结果缓存。详见 Q32。再往前一个窗口，需要连同[独立网关流水](../backend/chaos/real_llm_outbox.json)逐笔核对。同一个请求回来两次，既可能对应两笔扣账，也可能只是拿到旧回执，见 Q34。
 
 ### Q10　从历史步骤改提示词时，为什么要从步骤开始前分叉？
 
-从步骤完成后切出会带走原答案，修改提示词就失去意义。`EventStore.fork` 要求父运行已终结并存在目标输入检查点，读取当时的内存镜像，在新命名空间中恢复。只为切点前已经完成的节点写 `step.inherited`，在途兄弟节点重新调度。[分叉实现](../backend/kernel/store.py#L302) · [隔离测试](../tests/test_durable.py#L125) [VMM 恢复](../backend/kernel/vmm.py#L504) 会先检查归档版本与镜像一致性，复制中出错时回滚保存点。
+从步骤完成后切出会带走原答案，修改提示词就失去意义。`EventStore.fork` 要求父运行已终结并存在目标输入检查点，读取当时的内存镜像，在新命名空间中恢复。只为切点前已经完成的节点写 `step.inherited`，在途兄弟节点重新调度。[分叉实现](../backend/kernel/store.py#L407) · [隔离测试](../tests/test_durable.py#L125) [VMM 恢复](../backend/kernel/vmm.py#L504) 会先检查归档版本与镜像一致性，复制中出错时回滚保存点。
 
-继承结果不产生新费用，但新分支与父运行的 `run_id` 不同，外部操作键也随之改变。将来接写工具时，可以默认让实验分支使用只读替身。做价格对照时还要区分父任务全程花费与切点之后的增量花费。[分支比较](../frontend/src/views/ForkLab.tsx#L183)
+继承结果不产生新费用，但新分支与父运行的 `run_id` 不同，外部操作键也随之改变。所以内核和浏览器均拒绝会重跑任何标记写操作的切点，包括尚未完成的并行兄弟节点。只有已在切点前完成并可继承的写操作才安全。见 [safeCheckpoint](../frontend/src/traceUtils.ts)。做价格对照时还要区分父任务全程花费与切点之后的增量花费。[分支比较](../frontend/src/views/ForkLab.tsx#L188)
 
 ## 三、MemGPT 与虚拟内存置换
 
@@ -122,7 +125,7 @@ Temporal 重新执行确定性的 Workflow 逻辑，使生成的命令与已有�
 
 MemGPT 区分模型当前可见的上下文和外部存储，模型能发出函数调用，主动检索和修改记忆。[MemGPT 原论文第 2 节](https://arxiv.org/html/2310.08560v2)
 
-本项目借用了分层管理的思路，由工作流的 `step.recall` 和 Python 策略驱动。L1 保存整页，L2 提供未驻留页的首尾摘要，L3 用 SQLite 保存非固定页的版本化原文。普通页写入时就归档，即使仍在 L1 也有原文版本。换出主要改变驻留集合，避免等到淘汰时才写原文。[写入路径](../backend/kernel/vmm.py#L323) · [归档写入](../backend/kernel/vmm.py#L195) · [触发检索](../backend/kernel/durable.py#L73) 临时给推理窗口的查询相关摘录另由 [excerpt.py](../backend/kernel/excerpt.py) 生成。
+本项目借用了分层管理的思路，由工作流的 `step.recall` 和 Python 策略驱动。L1 保存整页，L2 提供未驻留页的首尾摘要，L3 用 SQLite 保存非固定页的版本化原文。普通页写入时就归档，即使仍在 L1 也有原文版本。换出主要改变驻留集合，避免等到淘汰时才写原文。[写入路径](../backend/kernel/vmm.py#L323) · [归档写入](../backend/kernel/vmm.py#L195) · [触发检索](../backend/kernel/durable.py#L75) 临时给推理窗口的查询相关摘录另由 [excerpt.py](../backend/kernel/excerpt.py) 生成。
 
 ### Q12　FIFO、LRU 和重要性置换各自会误淘汰什么？
 
@@ -164,7 +167,7 @@ FIFO 只看载入时间，频繁引用的早期约束也会被挤掉。LRU 重�
 
 ### Q17　24.37%、94.27% 和 13.77% 三个节省率能相加吗？
 
-不能。分别写清反事实、分母和单位，先从 [主实验账本](CHAOS_BENCHMARK_REPORT.md) 与 [`Effects._usage`](../backend/kernel/effects.py#L147) 核对。
+不能。分别写清反事实、分母和单位，先从 [主实验账本](CHAOS_BENCHMARK_REPORT.md) 与 [`Effects._usage`](../backend/kernel/effects.py#L163) 核对。
 
 | 指标 | 算式 | 解释 |
 | --- | --- | --- |
@@ -176,9 +179,9 @@ FIFO 只看载入时间，频繁引用的早期约束也会被挤掉。LRU 重�
 
 ### Q18　两个请求提示词一样，更换机房、模型或工具结果后还会命中吗？
 
-`Effects.model` 先选档，再把提供方版本、档位、角色、实际上下文和工具结果组成版本摘要。缓存键另含 `cache_scope` 与规范化提示。实验把机房写入系统上下文，机房不同就不能复用。更改工具输出同样会改变版本。[版本构造](../backend/kernel/effects.py#L187) · [工作负载](../backend/chaos/experiment.py#L29) · [隔离测试](../tests/test_durable.py#L163)
+`Effects.model` 先选档，再把提供方版本、档位、角色、实际上下文和工具结果组成版本摘要。缓存键另含 `cache_scope` 与规范化提示。实验把机房写入系统上下文，机房不同就不能复用。更改工具输出同样会改变版本。[版本构造](../backend/kernel/effects.py#L203) · [工作负载](../backend/chaos/experiment.py#L29) · [隔离测试](../tests/test_durable.py#L163)
 
-这里的提供方版本对应整个模型池配置，池内轮转的具体端点没有独立进入键。上游模型别名原地更新也可能沿用旧键。若结果必须绑定具体模型，应先确定不可变模型版本，再查缓存。`cache_scope` 默认是 `local`，多租户服务应从可信身份派生作用域，不能只信请求字段。[模型池版本](../backend/providers/openai_compatible.py#L161) · [作用域默认值](../backend/models.py#L75)
+这里的提供方版本对应整个模型池配置，池内轮转的具体端点没有独立进入键。上游模型别名原地更新也可能沿用旧键。若结果必须绑定具体模型，应先确定不可变模型版本，再查缓存。`cache_scope` 默认是 `local`，多租户服务应从可信身份派生作用域，不能只信请求字段。[模型池版本](../backend/providers/openai_compatible.py#L161) · [作用域默认值](../backend/models.py#L82)
 
 ### Q19　缓存把「24 ms」和「24 s」当成近义请求怎么办？
 
@@ -210,19 +213,19 @@ FIFO 只看载入时间，频繁引用的早期约束也会被挤掉。LRU 重�
 
 每个档位独立维护连续失败次数、冷却截止时间、探测占用标记和 `epoch`。默认连续失败三次后打开，并递增代际。冷却到期只允许一个探测。旧请求带着旧代际返回，`_accepts` 拒绝它改写当前状态。探测成功关闭，失败重新冷却，取消则释放探测位。[状态机](../backend/kernel/router.py#L109) · [迟到结果测试](../tests/test_router.py#L156)
 
-缓存命中无法证明上游恢复，`Effects.model` 因此调用 `release`。另一个取舍是路由早于缓存查询，两档都不可用时，即便缓存里存在答案也要走路由退避。若允许只读请求在故障期使用旧答案，需要额外规定可接受的时效与版本范围。[调用收尾](../backend/kernel/effects.py#L256)
+缓存命中无法证明上游恢复，`Effects.model` 因此调用 `release`。另一个取舍是路由早于缓存查询，两档都不可用时，即便缓存里存在答案也要走路由退避。若允许只读请求在故障期使用旧答案，需要额外规定可接受的时效与版本范围。[调用收尾](../backend/kernel/effects.py#L272)
 
 ### Q24　上游连续返回 429，又遇到两个档位同时熔断，怎样防止重试放大？
 
-HTTP 适配器每次只发送一次请求，重试由内核统一管理。429 归入可重试的 `rate_limit`，401、403 归入不可重试的认证失败。两档都不可用时，`_route` 记录 `circuit.open` 并按有限预算退避，此时没有向模型发送请求。[状态码映射](../backend/providers/openai_compatible.py#L92) · [路由预算](../backend/kernel/effects.py#L135) · [全熔断测试](../tests/test_durable.py#L188)
+HTTP 适配器每次只发送一次请求，重试由内核统一管理。429 归入可重试的 `rate_limit`，401、403 归入不可重试的认证失败。两档都不可用时，`_route` 记录 `circuit.open` 并按有限预算退避，此时没有向模型发送请求。[状态码映射](../backend/providers/openai_compatible.py#L92) · [路由预算](../backend/kernel/effects.py#L151) · [全熔断测试](../tests/test_durable.py#L188)
 
-主实验最多尝试四次，单个持续失败的阶段按 4、8、16 ms 退避，总计划等待 28 ms。路由检查与模型尝试各有循环，整步耗时还要算实际调用和排队。当前同步退避可能让大量协程同时醒来。我会加随机抖动、共享重试额度与总截止时间，分别监测逻辑请求数和真实发送次数。[退避公式](../backend/kernel/effects.py#L41)
+主实验最多尝试四次，单个持续失败的阶段按 4、8、16 ms 退避，总计划等待 28 ms。路由检查与模型尝试各有循环，整步耗时还要算实际调用和排队。当前同步退避可能让大量协程同时醒来。我会加随机抖动、共享重试额度与总截止时间，分别监测逻辑请求数和真实发送次数。[退避公式](../backend/kernel/effects.py#L42)
 
 ### Q25　一个并行节点崩溃，其他节点仍在运行，立刻恢复会有什么风险？
 
 旧协程可能晚到写回，或者提前解锁依赖，和新一轮执行竞争。`Scheduler.run` 先清掉本次运行的就绪项，再取消并等待其在途子任务结束。`_finish` 对已结束的运行不再解锁后继。其他运行仍可推进。若远端已经收到请求，本地取消不能据此确认远端也停止了。[清理流程](../backend/kernel/scheduler.py#L204) · [完成回调](../backend/kernel/scheduler.py#L282) · [迟到结果测试](../tests/test_scheduler.py#L244) 单飞等待另用 `shield` 保护共享 Future，取消跟随者时清理挂起记录，并按实际持槽状态结算。
 
-用户取消会写入终态 `run.cancelled`，服务关闭则保留未完成状态，启动时重新扫描。`Runtime._active` 只在当前实例有效。扩到多个进程，还需要带代际的运行所有权，并在提交时拒绝已经失去所有权的写入者。[取消与停机](../backend/supervisor.py#L53) · [启动扫描](../backend/main.py#L81) · [重启行为测试](../tests/test_api.py#L150)
+普通任务取消会写入 `run.cancelled`，服务关闭则保留未完成状态，启动时重新扫描。存在未决写操作时，取消先把停止决定落盘并保留人工核实入口。确认已扣账只补记回执，不能重启已取消的 DAG。`Runtime._active` 只在当前实例有效。v3 对含外部写入的任务另用运行代次和逐笔围栏，接管后旧进程不能再提交回执。单个 WAL 之外仍需共享的所有权服务。[取消与停机](../backend/supervisor.py#L61) · [启动扫描](../backend/main.py#L81) · [重启行为测试](../tests/test_api.py#L150)
 
 ## 六、长程 Agent 可观测性
 
@@ -247,15 +250,15 @@ HTTP 适配器每次只发送一次请求，重试由内核统一管理。429 �
 
 ### Q28　SSE 断线重连如何防漏，当前页面能撑住很长的事件历史吗？
 
-浏览器重连时可以通过 `Last-Event-ID` 带回最近接收的事件 ID。[WHATWG 的 SSE 规范](https://html.spec.whatwg.org/multipage/server-sent-events.html#the-last-event-id-header) 服务端取它与 `after` 的较大值，按运行筛选后读取全局序号严格大于游标的事件，每批 128 条。其他运行会占用中间序号，单个运行的跳号很正常。终态并追到 `head_seq` 后才发送 `end`。[服务端游标](../backend/main.py#L165) · [分批读取](../backend/main.py#L52) · [跨批重连测试](../tests/test_api.py#L125)
+浏览器重连时可以通过 `Last-Event-ID` 带回最近接收的事件 ID。[WHATWG 的 SSE 规范](https://html.spec.whatwg.org/multipage/server-sent-events.html#the-last-event-id-header) 服务端取它与 `after` 的较大值，按运行筛选后读取全局序号严格大于游标的事件，每批 128 条。其他运行会占用中间序号，单个运行的跳号很正常。终态并追到 `head_seq` 后才发送 `end`。[服务端游标](../backend/main.py#L167) · [分批读取](../backend/main.py#L52) · [跨批重连测试](../tests/test_api.py#L125)
 
-`useTrace` 把 SSE 当作刷新通知，约 100 ms 内合并消息，再拉包含全部事件和跨度的快照。当前实现出错后关闭旧流，退避后先补读完整快照，再以最新读到的 `head_seq` 新建订阅。另有 5 秒看门狗和旧连接回调隔离。[断线与迟到事件测试](../frontend/e2e/reconnect.spec.ts) 长历史可改为分页快照加增量投影，按 `(run_id, seq_id)` 去重，处理成功后再推进本地游标。[前端订阅](../frontend/src/hooks.ts#L91) · [全量快照](../backend/main.py#L46)
+`useTrace` 把 SSE 当作刷新通知，约 100 ms 内合并消息，再拉包含全部事件和跨度的快照。当前实现出错后关闭旧流，退避后先补读完整快照，再以最新读到的 `head_seq` 新建订阅。另有 5 秒看门狗和旧连接回调隔离。[断线与迟到事件测试](../frontend/e2e/reconnect.spec.ts) 长历史可改为分页快照加增量投影，按 `(run_id, seq_id)` 去重，处理成功后再推进本地游标。[前端订阅](../frontend/src/hooks.ts#L93) · [全量快照](../backend/main.py#L46)
 
 ### Q29　看板上的模型调用数、缓存命中数和账单为什么对不上？
 
 先核对计量单位。`Fleet.sample` 的 `llm_calls` 来自 `llm.started`，包括缓存路径。基准中的 `trial_from_log` 则扣除 `cache.hit`。因此本轮 1,208 次逻辑尝试，减去 463 次精确命中、403 次相似命中和 249 次合流，得到 93 次模拟模型调用，其中还包括失败尝试。[看板字段](../backend/fleet.py#L89) · [实验计数](../backend/chaos/experiment.py#L75)
 
-然后按事件累加整数 `cost_nano`。畸形响应若带有效用量，失败尝试也可能产生费用。缓存命中和复用已有回执都不产生新推理费用。对账时验证「所有子调用跨度费用之和 = 事件费用之和 = 运行投影费用」。导出 Chrome Trace 会省略提示、上下文和输出正文，完整运行快照仍含这些内容，分享前要检查导出类型及标签。[计费失败测试](../tests/test_telemetry.py#L98) · [后端导出](../backend/telemetry.py#L141) · [前端导出](../frontend/src/traceUtils.ts#L40)
+然后按事件累加整数 `cost_nano`。畸形响应若带有效用量，失败尝试也可能产生费用。缓存命中和复用已有回执都不产生新推理费用。对账时验证「所有子调用跨度费用之和 = 事件费用之和 = 运行投影费用」。导出 Chrome Trace 会省略提示、上下文和输出正文，完整运行快照仍含这些内容，分享前要检查导出类型及标签。[计费失败测试](../tests/test_telemetry.py#L98) · [后端导出](../backend/telemetry.py#L146) · [前端导出](../frontend/src/traceUtils.ts#L52)
 
 ### Q30　最终完成率都是 100%，为什么还值得做这个内核，又如何证明收益来自哪里？
 
@@ -279,7 +282,7 @@ HTTP 适配器每次只发送一次请求，重试由内核统一管理。429 �
 
 **继续追问参数怎么选**　首轮只把挂起上限从 0 提到 96，调用数从 118.5 增至 161。补上受约束的发布等待后，96 档降到 105.5 次，延迟仍是最终四档最低。选择 `4 × concurrency` 作为默认值。成本敏感时可以用 48 档重测。到达挂起上限后，新等待者仍占原槽。批次中位数可能出现半次，单批计数始终为整数。
 
-**现场打开**　[借槽和取回](../backend/kernel/scheduler.py#L166) · [同代校验](../backend/kernel/cache.py#L301) · [先提交后发布](../backend/kernel/effects.py#L238) · [双槽回归](../tests/test_slot_lending.py#L63) · [TTL、淘汰、等值覆盖](../tests/test_singleflight.py#L107) · [独立复测](data/grid/holdout/summary.json)
+**现场打开**　[借槽和取回](../backend/kernel/scheduler.py#L166) · [同代校验](../backend/kernel/cache.py#L301) · [先提交后发布](../backend/kernel/effects.py#L254) · [双槽回归](../tests/test_slot_lending.py#L63) · [TTL、淘汰、等值覆盖](../tests/test_singleflight.py#L107) · [独立复测](data/grid/holdout/summary.json)
 
 ### Q32　你怎么证明真实模型没有重复推理？恢复省下的秒数是怎样量出来的？
 
@@ -289,7 +292,7 @@ HTTP 适配器每次只发送一次请求，重试由内核统一管理。429 �
 >
 > 代理在原运行里共看到六个不同的操作键。前三步在恢复阶段出现零次，省去了重发 547 个 Prompt Token 和重做 316 个 Completion Token。前三次推理的代理墙钟合计 58.84 秒，服务端处理与生成共 58.83 秒。我另起一个空白运行，在同一已加载模型上重新执行六步，6 个请求体摘要逐一匹配，从创建进程到退出实测 158.44 秒。恢复用了 117.57 秒，本轮少等 40.87 秒。单次推理耗时受机器负载影响，两个时间不能相加。
 >
-> 这个结论只覆盖回执已提交的步骤。远端收到请求后、本地提交前如果宕机，重试可能重复执行。需要稳定幂等键和下游去重或查单，不能把本次零重发外推成端到端恰好一次。
+> 这个结论只覆盖本地已经提交的模型回执。模型服务器若已经完成推理，调用方却没有持久化答案，仍可能产生重复推理。Study v3 单独验证了外部工具的扣账窗口，保障范围取决于网关契约。
 
 **继续追问并发证据**　保持同一批提示和双槽限制。占槽时共享请求在 71.10 秒结束，两个独立请求都在它之后才到代理，分别在 77.41 秒和 79.57 秒结束。让槽时 7 个等待者合流，两个独立请求在 6.57 秒、14.72 秒结束，共享请求到 77.48 秒才结束。两组都只发 3 次请求，合流控制调用次数，让槽改变排队机会。再改第 4 步的提示词，子运行只新增 3 次请求。
 
@@ -303,13 +306,52 @@ HTTP 适配器每次只发送一次请求，重试由内核统一管理。429 �
 >
 > 在研究示例中，两路证据并行读取，年份冲突才补查登记表。核查的模型回执提交后中断，重开数据库就能复用工具与模型回执。编辑最终报告只需从 `report` 分叉。SQL 应用换成固定查询和只读连接。一次模型档位故障触发重试，但三步仍只查三次数据库。查询来源和推理档位各有一个熔断边界，避免把模型错误计为数据库故障。
 >
-> 迁移时我会先选一个只读工作流，固定证据快照，对照原应用和新运行时的结果、外部调用与恢复点。再把有副作用的操作纳入审批和幂等协议。进程恢复要保留旧任务所依赖的插件版本，跨机器还需要所有权租约和失效写入隔离。本仓库演示的是单进程托管，不能把它说成已上线的多租户集群。
+> 迁移时我会先选一个只读工作流，固定证据快照，对照原应用和新运行时的结果、外部调用与恢复点。写操作要单独声明 `Step.side_effect`，向 `Runtime` 注入受信任的 `side_effects`。先验证网关能否按键去重或查单，再谈自动恢复。进程接管要保留旧任务所依赖的插件版本。本项目用单机 SQLite 串行化写入，多机部署还要解决租约与代次分配、鉴权和故障切换。
 
 **现场打开**　[插件接入图](../examples/README.md) · [研究图](../examples/durable_deepresearch_dag.py) · [只读 SQL](../examples/durable_sql_pipeline_dag.py) · [行为测试](../tests/test_examples.py)
+
+### Q34　网关已扣账、本地没回执，该怎么证明没有再扣一次？
+
+> 我让代理拦住第一次成功响应。父进程从两份独立数据库读到网关一笔扣账、本地零张支付回执，才终止 Worker。等它退出，再开新进程恢复。网关的 `debits` 告诉我扣了几笔，代理的 `execute` 告诉我发了几次。最后看本地 `tool.completed` 和后继事件，确认下游有没有被错误放行。
+>
+> 可查网关在 `reconcile` 时就能返回原回执。幂等网关允许再发一次，按同一业务键取回首次结果。若既不幂等又不能查，哪怕第一次请求可能还没发出去，内核也得保留意图、挂起下游，等有外部依据再裁决。单机日志缺少那张回执，无法区分这两种事实。
+>
+> 以可查组为例，代理收到成功响应后，我用独立连接核对两边账目。v2 在 25.344 ms、v3 在 23.555 ms 后调用 `TerminateProcess`。v2 最终入账 2,500 沙箱分，v3 只有 1,250 分。两边最后都是一张本地回执。换成支持幂等的上游，两边都是 `APPLIED → REPLAYED`，重发一次，去重由网关完成。这个实验用屏障人为保留故障窗口，不能推断自然故障概率。
+
+追问「第二代查到了原单，自己又被杀了呢？」我会再打开[连续强杀的 144 批记录](OUTBOX_PROTOCOL.md#batch-kill)。第三代只认已提交的回执。3,605 单实际查了 7,210 次，仍然只入账 3,605 笔。每组 7,200 单，v2 多扣 10,898 笔，v3 多扣 0 笔，仍有 1,844 单没有自动完成。这一组使用模拟模型，不能拿来增加 7B 的实机样本数。
+
+**现场打开**　[进程与两侧快照](../scripts/real_llm/payment_experiment.py) · [代理](../scripts/real_llm/payment_proxy.py) · [账本](../backend/chaos/ledger.py) · [离线交叉验证](../scripts/real_llm/payment_audit.py)
+
+### Q35　查到「没有记录」就能重发吗？旧 Worker 突然醒来怎么办？
+
+> 先画一条时间线。A 发出付款包后卡在网络里。B 接管、查到空、发出新包。随后 A 的旧包到达。普通查单的结果在当时完全正确，最终却扣了两次。必须让网关把查账和提高这笔订单的最低可接受代次放进同一个事务。A 先到就取回 A 的结果，B 先查就拿到 `ABSENT_FENCED`，旧包随即失去执行资格。普通 404、超时和最终一致的空结果都不够。
+>
+> 本地还要防另一种顺序。A 的响应赶在 B 提交之前返回，唯一索引里还空着。接管事务先提升运行代次，提交回执时再比对操作键、请求摘要、代次和阶段。旧进程即使抢先也不能写。7,200 单迟到实验拆成两半，v2 的旧包覆盖 3,600 次，抢先收下旧回执 3,600 次。v3 两项均为 0。网关不参与时，内核无法撤回已在路上的请求。
+>
+> 我还试过给网关切换副本。100 单都已在原网关入账。若同名副本只记得前 50 单，24 笔查单和 14 笔幂等操作会被当作新请求，合计多记 170,545 沙箱分。两种副本在控制台上都能显示 73 单自动完成。所以切换时必须先确认流水、最高代次和去重记录还在。明确更换 `destination` 后，旧请求的摘要匹配失败，100 单全部挂起。详见[接管反例](OUTBOX_PROTOCOL.md#gateway-failover)。
+
+**现场打开**　[投影和条件更新](../backend/kernel/intent_log.py) · [发送前检查](../backend/kernel/store.py) · [两种先后顺序](../tests/test_fencing.py) · [存活旧进程与 HTTP](../tests/test_zombie_http.py) · [三代接管的 108 种受控顺序](../tests/test_outbox_interleavings.py) · [单笔对账](https://eason20050822.github.io/agentkernel-os/#/outbox?window=ZOMBIE_STALE_WRITE)
+
+### Q36　零重复的代价有多大？为什么不报一个总体 P95？
+
+> 如果把挂起当作快速完成，就能靠少干活做低 P95。我的主指标先按工具契约选出三组都能自动完成的订单，每轮各取最近秩 P95，再做同种子配对，按整轮重采样 10,000 次。已扣账组每百单少 75.68 笔重复，95% 区间为 74.88 到 76.47 笔。共同样本的 P95 配对差为 +17.65 ms（95% 区间 −17.55 至 +64.06 ms），按 v3 减 v2 计算。区间跨过零，不能断言谁更快。把上游全部换成可查询的，差值为 −6.07 ms（95% 区间 −64.30 至 +51.31 ms）。
+>
+> 再问一句，用户是从哪个时点开始等的？从整批提交开始计时，事后按每单的等待加执行时间重新取 P95，无故障组多 60.35 ms，95% 区间为 +12.43 至 +126.60 ms。混合故障组少 140.59 ms，可查询组却多 44.70 ms，后者区间跨零。混合组少做了下游工作，不能用这个差值承诺实时性能。
+>
+> 对业务再报两个数字。已扣账混合组自动完成率是 74.39%。如果把故障点挪到准备完成、发包之前，7,200 笔不透明工具全都没有入账，也全都被挂起。停住很安全，但用户在等。接入这类服务前应先测人工队列容量、处理时限，再争取上游提供可靠查单。
+
+追问「不是说毫秒差区间含零吗，为什么还要为开销留预算？」同一轮多等 10 ms，原来 50 ms 是多 20%，原来 200 ms 是多 5%。无故障组逐轮算百分比再平均，主实验为 +16.97%（95% 区间 +2.08% 至 +42.82%），新种子复核为 +13.87%（95% 区间 +2.14% 至 +31.30%）。绝对差和百分比回答不同的问题。这台机器上两批的相对开销区间都高于零，做容量预估时不能把额外落盘当成免费。
+
+追问「换一批种子，差值还站得住吗？」第二次使用另外 72 个种子，混合组 v2 多扣 5,413 笔，v3 多扣 0 笔，1,850 单转人工。共同 P95 配对均差是 −25.72 ms（95% 区间 −81.45 至 +21.91 ms），方向反了。全可查询组的均差是 −12.51 ms，逐轮看却有 49 轮 v3 更慢。我会拿出两份原始表说明，防重复的结论能复现，性能还得按目标机器和流量重新量。
+
+如果人工确认和用户取消同时发生，我会区分两个决定。经办人确认的是「钱有没有扣」，用户取消的是「还要不要继续」。先到的取消请求会保存成 `run.stop_requested`。即便随后核实扣过款，回执也只能补到账上，不能让模型继续写通知。[强杀裁决进程的测试](../tests/test_outbox_process.py)在提交前后各卡一次，检查重启后两边的决定是否都保留。
+
+**现场打开**　[预设方法](OUTBOX_PROTOCOL.md) · [计时与慢轮](OUTBOX_BENCHMARK_REPORT.md) · [未使用过的种子复核](OUTBOX_REPLICATION.md) · [人工复核](../examples/README.md#outbox)
 
 ## 面试前的复现顺序
 
 1. **先跑独立恢复测试。** 在已安装开发依赖的仓库根目录执行 `python -m pytest -q tests/test_process_recovery.py tests/test_durable.py tests/test_telemetry.py`。讲解时把真实子进程终止、运行时注入的 `worker_kill` 和上游结果未知三个场景分开。
-2. **再对照界面。** 用静态回放检查第 26 题的事件序列，用本机模式演示真实写入分支。静态模式匹配预录参数时读取录制结果，修改参数后可能改用浏览器推演。混沌实验室的浏览器推演也不会启动 SQLite 压测。[分叉模式](../frontend/src/views/ForkLab.tsx#L343) · [混沌实验模式](../frontend/src/views/ChaosLab.tsx#L520) · [本机端到端测试](../frontend/e2e/live.spec.ts#L9)
+2. **再对照界面。** 用静态回放检查第 26 题的事件序列，用本机模式演示真实写入分支。静态模式匹配预录参数时读取录制结果，修改参数后可能改用浏览器推演。混沌实验室的浏览器推演也不会启动 SQLite 压测。[分叉模式](../frontend/src/views/ForkLab.tsx#L348) · [混沌实验模式](../frontend/src/views/ChaosLab.tsx#L520) · [本机端到端测试](../frontend/e2e/live.spec.ts#L9)
 3. **复算模拟压测。** 参考[报告中的完整命令](CHAOS_BENCHMARK_REPORT.md#复现与测量局限)，将新结果写入独立目录。先核对版本、种子、计时范围和各组成功数，再检查逐任务费用与重复统计。不同版本或不同轮次的数字要分别标注，固定种子不能固定机器负载和异步调度顺序。
 4. **核对实弹与插件。** `python -m scripts.run_real_llm_recovery --verify` 离线核对 7B 归档，`python -m pytest -q tests/test_examples.py` 验证两种适配器。重跑真实推理前先检查[复现条件](REAL_LLM_RECOVERY_REPORT.md#复现)。
+5. **拆开支付请求和入账记录。** `python -m scripts.run_study_v3 --check` 校验六条进程强杀轨迹，`python -m scripts.benchmark_outbox --check` 从逐笔流水复算统计。`python -m scripts.batch_outbox --check` 从第三代留下的记录还原前两次进程死亡。`python -m examples.durable_outbox --policy non_idempotent` 展示一笔停在人工队列中的委托。

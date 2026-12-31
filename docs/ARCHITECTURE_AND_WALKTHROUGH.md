@@ -4,6 +4,8 @@
 
 先查这个步骤的 `llm.completed` 是否已经提交。若已提交，运行时直接读出结果，补做步骤提交。若只有 `llm.started`，本地无法确认上游是否完成，下一次请求要沿用原操作键。这个区别贯穿整个内核。
 
+如果外部写入已经发生，先看[网关已扣账怎么办](#outbox)。这里用独立的沙箱账本验证第 4 步扣账，和下面的只读排障工作流分开。
+
 下文沿 [支付网关工作流](../backend/workflows.py) 读代码。可以先跑[分支示例](#跑一次支付网关演练)，再看[两次真实进程终止](#两次真实进程终止)、[分页与检索](#分页与检索)或[工作台的数据来源](#工作台的数据来源)。
 
 ## 先看运行边界
@@ -21,14 +23,19 @@ flowchart TB
     MEM --> IDX["TermIndex · 全文倒排"]
     MEM --> EX["window · 单次摘录"]
     EFF --> POOL["Router 与缓存"]
-    EFF --> ADP["Tools / Provider"]
+    EFF --> ADP["只读 Tools / Provider"]
+    EFF -->|已声明写操作| BOX["Outbox · prepare 与 commit"]
+    BOX --> STORE
+    BOX --> WIRE["SideEffectAdapter"]
+    WIRE --> BANK[("上游独立账本")]
+    STORE --> REVIEW["本机复核队列"]
     EFF --> STORE
     MEM --> DB[("SQLite · 日志和归档")]
     STORE --> DB
     DB --> OBS["事件流 · 时间线 · 总览"]
 ```
 
-[main.py](../backend/main.py) 的 `POST /api/runs` 接收场景参数或完整 `RunSpec`。前者交给 `scenario()` 展开，后者允许自定义 DAG。[models.py](../backend/models.py) 的 `RunSpec.valid_graph()` 在执行前检查步骤数、重复键、未知依赖、环、固定页预算和故障目标。服务先用 `EventStore.create()` 写入初始记录，再由 [Supervisor.start()](../backend/supervisor.py) 启动后台任务。HTTP 202 只表示已受理。
+[main.py](../backend/main.py) 的 `POST /api/runs` 接收场景参数或完整 `RunSpec`。前者交给 `scenario()` 展开，后者允许自定义 DAG。[models.py](../backend/models.py) 的 `RunSpec.valid_graph()` 在执行前检查步骤数、重复键、未知依赖、环、固定页预算和故障目标。服务先用 `EventStore.create()` 写入初始记录，再由 [Supervisor.start()](../backend/supervisor.py) 启动后台任务。HTTP 202 只表示已受理。带 `side_effect` 的规格会被这个公开入口拒绝（422）。只有可信代码能给 `Runtime` 注入外部写适配器，网页无法配置任意写入端点。
 
 | 生命周期 | 内容 | 重启后如何处理 |
 | --- | --- | --- |
@@ -36,12 +43,13 @@ flowchart TB
 | 同一个 `Runtime` | 就绪堆、令牌桶、模型连接池、熔断器和缓存 | 全部重新建立，已提交回执仍可复用 |
 | 一次 `Execution` | 节点、祖先集合、深度和故障配置 | 从规格重建，无需序列化协程栈 |
 
-[durable.py](../backend/kernel/durable.py) 的 `Runtime._active` 在本实例内拒绝重复执行。服务按**一个数据库对应一个调度进程**设计。SQLite 可以串行化写事务，无法协调两个独立调度器在事务外发起的模型请求。
+[durable.py](../backend/kernel/durable.py) 的 `Runtime._active` 在本实例内拒绝重复执行。服务按**一个数据库对应一个调度进程**设计。SQLite 的写事务不约束已经发到库外的请求。v3 为标记了副作用的 DAG 加入接管代次，同时要求网关核对代次。它没有给任意模型端点增加排他执行能力，也没有引入跨机器选主。
 
 | 从图上往下查 | 源码入口 |
 | --- | --- |
 | 接入、后台监管、工作流定义 | [main.py](../backend/main.py) · [supervisor.py](../backend/supervisor.py) · [workflows.py](../backend/workflows.py) |
 | 调度、执行、外部调用 | [scheduler.py](../backend/kernel/scheduler.py) · [durable.py](../backend/kernel/durable.py) 内的 `Execution` · [effects.py](../backend/kernel/effects.py) |
+| 外部写入、复核、协议、接收端 | [outbox.py](../backend/kernel/outbox.py) · [intent_log.py](../backend/kernel/intent_log.py) · [side_effects.py](../backend/kernel/side_effects.py) · [ledger.py](../backend/chaos/ledger.py) |
 | 提交、投影、约束 | [store.py](../backend/kernel/store.py) · [journal.py](../backend/kernel/journal.py) · [schema.sql](../backend/kernel/schema.sql) |
 | 分页、全文排序、摘录 | [vmm.py](../backend/kernel/vmm.py) · [retrieval.py](../backend/kernel/retrieval.py) · [excerpt.py](../backend/kernel/excerpt.py) |
 | 同键合流与选档 | [cache.py](../backend/kernel/cache.py) · [router.py](../backend/kernel/router.py) |
@@ -105,6 +113,11 @@ stateDiagram-v2
     running --> crashed : run.crashed
     crashed --> running : run.recovered
     running --> completed : run.completed
+    state "AMBIGUOUS_SIDE_EFFECT" as review
+    running --> review : run.suspended
+    crashed --> review : run.suspended
+    review --> pending : run.reviewed
+    review --> cancelled : run.cancelled
     state exit <<choice>>
     running --> exit
     pending --> exit
@@ -113,7 +126,7 @@ stateDiagram-v2
     exit --> cancelled : run.cancelled
 ```
 
-菱形汇合了三种未结束状态都允许的失败和取消路径。`running → running` 是硬中断恢复的关键。进程消失前未必能写入崩溃事件。启动时 `lifespan()` 扫描 `EventStore.pending()`，其中包括 `pending`、`running` 和 `crashed`。初次启动走 `run.started`，后两种由 `Runtime._begin()` 先做完整回放，再检查恢复上限。用户主动取消会写 `run.cancelled`。服务关闭时 `Supervisor.shutdown()` 只取消后台协程，未完任务留待重启。
+菱形汇合了三种未结束状态都允许的失败和取消路径。`running → running` 是硬中断恢复的关键。进程消失前未必能写入崩溃事件。启动时 `lifespan()` 扫描 `EventStore.pending()`，其中包括 `pending`、`running` 和 `crashed`。初次启动走 `run.started`，后两种由 `Runtime._begin()` 先做完整回放，再检查恢复上限。没有悬而未决的外部写入时，用户主动取消会写 `run.cancelled`。如果视图里还有未决意图，取消、失败和恢复次数耗尽都要先进入人工队列。服务关闭时 `Supervisor.shutdown()` 只取消后台协程，未完任务留待重启。
 
 ### 三个容易混淆的持久化点
 
@@ -177,7 +190,90 @@ sequenceDiagram
 
 `RecordingTools` 和 `RecordingModel` 把成功调用的操作键另写一份并执行 `fsync`。检查文件可以发现“实际调用两次、数据库只收下一条”的情况。测试还断言两次 `run.recovered` 事件的 `prev_hash` 都与终止前观察到的尾部摘要吻合，最终状态等于完整回放，SQLite 完整性及外键检查通过，三份模型回执的用量之和与总账一致。
 
-**保证止于已提交的回执。** 若外部服务已处理请求、本地还没提交回执就断开，恢复时可能重发。[Effects.tool() 和 Effects.model()](../backend/kernel/effects.py) 为同一操作沿用 `run_id:step:tool` 或 `run_id:step:llm`。外部写操作需要接收端按键持久去重，跨端点重试还要共享去重记录。这里的真实 Kill 验证了文件 WAL 上的两个进程故障窗口。工具与推理仍用本地适配器，测试未覆盖整机断电或远程扣费。
+**以上只读工作流和模型路径的保证止于已提交的回执。** 若外部服务已处理请求、本地还没提交回执就断开，恢复时可能重发。[Effects.tool() 和 Effects.model()](../backend/kernel/effects.py) 为同一操作沿用 `run_id:step:tool` 或 `run_id:step:llm`。外部写操作需要接收端按键持久去重，跨端点重试还要共享去重记录。这里的真实 Kill 验证了文件 WAL 上的两个进程故障窗口。工具与推理仍用本地适配器，测试未覆盖整机断电或远程扣费。
+
+<a id="outbox"></a>
+
+## 网关已扣账怎么办
+
+一笔写操作要回答三个不同的问题。**打算发什么**由本地意图回答，**实际发生过什么**由上游账本回答，**下游现在能不能继续**由本地回执回答。两阶段指本地的准备与提交，中间没有横跨网络的 SQLite 写锁，也没有让两个数据库共同参加 XA 提交。
+
+```mermaid
+sequenceDiagram
+    participant A as Worker A
+    participant K as EventStore
+    participant G as 沙箱网关
+    participant B as Worker B
+    A->>K: 事务 1 写 INTENT_PREPARED 与 tool.started
+    K-->>A: 提交意图与代次 t1
+    A->>G: execute 操作键与 t1
+    G->>G: 入账和流水同事务提交
+    Note over A,G: HTTP 代理截住响应，父进程强杀 A
+    B->>K: 回放日志，提交 run.recovered
+    alt 可查
+        B->>K: 新代次 t2 与 RECONCILING
+        B->>G: reconcile 原操作键与 t2
+        G-->>B: 已入账，返回原回执
+        B->>K: 事务 2 校验 t2，提交 tool.completed
+    else 幂等
+        B->>K: 以新代次重新准备
+        B->>G: execute 同键同参
+        G-->>B: 返回原回执
+        B->>K: 事务 2 校验代次，提交回执
+    else 不可查且不幂等
+        B->>K: AMBIGUOUS_SIDE_EFFECT 与 run.suspended
+        Note over B,K: 队列等待独立证据，停止后续步骤
+    end
+```
+
+### 一次提交里究竟有什么
+
+1. [Outbox.prepare](../backend/kernel/outbox.py) 把目的地、工具、能力、证据和依赖输入编码成规范 JSON。稳定操作键是 `run_id:step:tool`，请求摘要覆盖该 JSON，代次不参与摘要。同键变参或改投其他目的地会停下复核。不同运行要表示同一真实订单时，业务入口还需把订单映射到同一运行，不能每次重试都新建 ID。
+2. [WriteBatch.next_seq](../backend/kernel/store.py) 在 `BEGIN IMMEDIATE` 持有的写事务内取全库下一个事件序号。`INTENT_PREPARED` 的序号就是 `fencing_token`。意图事件、`side_effect_outbox`、必要的 `RECONCILING` 和 `tool.started` 要么一起提交，要么一起回滚。允许序号有间隔。未提交的序号不会传给上游。SQLite 的立即事务会先争用写权限，另一写者仍可能遇到 `SQLITE_BUSY`。[SQLite 事务说明](https://www.sqlite.org/lang_transaction.html)
+3. 标记任务在接管和发送前检查文件 WAL，并把当前写连接升到 `FULL`。撤销许可和提交人工裁决也要单独检查，尤其是[新启动的管理进程](../backend/supervisor.py)。FULL 会在 WAL 模式的每次事务提交后增加一次同步，不能拿普通 NORMAL 连接的性能来估计这里的成本。两条持久化压测路径都用 FULL。[SQLite 同步级别](https://www.sqlite.org/pragma.html#pragma_synchronous)
+4. 退出事务才允许 [HttpSideEffects](../backend/kernel/side_effects.py) 调用 `POST /execute` 或 `POST /reconcile`。两者都带 `Idempotency-Key`、`X-Fencing-Token` 和 `X-Request-SHA256`。客户端关闭跳转和环境代理。成功回执须携带同一操作键、请求摘要、当前代次以及非空结果。
+5. [Outbox.commit](../backend/kernel/outbox.py) 在新的短事务内校验所有权和代次。[persist](../backend/kernel/intent_log.py) 用旧代次、状态、摘要和事件序号做条件更新，且要求尚无回执。`tool.completed`、唯一回执与 `COMMITTED` 投影一并提交。故障注入会在写入后、提交前再杀一次进程，验证重启时看不到半笔回执。[多次进程强杀测试](../tests/test_outbox_process.py)
+
+### 谁拦住迟到的 Worker
+
+`owner_epoch` 和 `fencing_token` 有不同职责。前者在任务启动或恢复时更新，旧调度器的协程即使早已排队，也不能再为这个运行追加事件。后者跟随单笔操作，网关将已经见过的最高代次与流水放在同一事务内。两边分别检查，才能覆盖“本地最后一次检查已通过，包还在路上”这段空隙。代次由提交顺序决定，不依赖时钟和超时。这和 Chubby 论文中由接收端检查锁代次的思路相通。[Burrows，Chubby 论文第 5 页](https://storage.googleapis.com/gweb-research2023-media/pubtools/4444.pdf#page=5)
+
+| 网关观察 | 内核处理 | 重发条件 |
+| --- | --- | --- |
+| 已入账并返回匹配的 `APPLIED` | 校验回执后直接回填 | 无需重发 |
+| 同一事务内核实未入账、提高代次并为当前代次留出一次执行许可 | 记 `ABSENT_FENCED`，再次核对所有权后发送 | 旧代次已被网关拒绝 |
+| 幂等上游能持久去重 | 新代次、原键和原摘要重放 | 上游去重记录在恢复期仍有效 |
+| 仅查不到、404、摘要不符、重试耗尽或不透明上游丢失结果 | 挂起整条 DAG，撤销未决兄弟节点的本地许可 | 不自动重发 |
+
+[两条屏障测试](../tests/test_fencing.py) 分开卡住旧请求与旧回执。前者在新代次到达后被网关拒绝，后者即使抢在新回执之前返回，也会被本地所有权校验挡住。上游只知道已经抵达的代次。若它既不支持围栏也不支持可靠查询，旧包可能在挂起后才入账。**队列保证不盲目再发，无法撤回一份已经发出的请求。** 恢复旧副本或跨独立库复用同一代次空间，需要另外的协调措施。[网关接管反例](OUTBOX_PROTOCOL.md#gateway-failover)里，同一份内核快照分别接到完整和落后的账本。两边各自动完成 73 单，落后的同名副本却多记了 38 笔。切换前要先验证上游记录连续性。
+
+连续接管两次会发生什么？[三代 Worker 测试](../tests/test_outbox_interleavings.py)分别让第二代停在同键重放、等待查询和拿到未入账许可后发包这三个位置。每种情况都让三个请求按 6 种顺序到达账本，再按 6 种顺序交付响应。108 种受控时序中，先到的旧请求有可能合法入账，但都只扣一笔，只有第三代能提交本地回执和执行后续步骤。这个枚举只覆盖指定的停顿位置。
+
+### 裁决后怎样继续
+
+`EventStore.review_queue()` 只展示未决项，`pending()` 不会把它们送回调度器。经办人先核实独立证据，再用当前队列代次提交 `Review`。`CONFIRMED` 必须带原回执，正常挂起的未决项都确认后记 `run.reviewed`，等待重新调度。`COMPENSATED` 或 `NOT_APPLIED` 只登记已经核实的外部结论，清完所有未决项后关闭任务。两位复核人竞争同一代次只允许一个提交。命令见[本机复核示例](../examples/README.md#outbox)。
+
+**取消不能被审核撤销。** [Supervisor.cancel](../backend/supervisor.py) 对有外部写入的任务先在一个事务里挂起未决项并记 `run.stop_requested`，再取消并等待子协程。经办人即使确认外部确实扣过钱，也只回填回执。停止请求跨重启保留，最后一项裁决提交后进入 `cancelled`。超过恢复上限产生的停止请求保留 `failed`。与主动取消分开处理的服务停机，仍按未完成任务的正常恢复规则处理。
+
+核实当前代次要看 `review_queue()` 或[执行追踪中的待裁决区域](../frontend/src/views/TraceView.tsx)。`AMBIGUOUS_SIDE_EFFECT` 的事件载荷记录被撤销的发送代次，事件自己的序号才是新的裁决代次。两者不可混用。[人工确认事务的进程测试](../tests/test_outbox_process.py)在提交前后分别强杀经办进程。提交前，原票据和停止决定仍在。提交后，回执和去向必须同时可见。无论哪一种，重启不再扣账。
+
+[浏览器实测](../frontend/e2e/review.spec.ts)走同一条本机路径。[HTTP 集成测试](../tests/test_outbox_api.py)直接提交标记为写操作的任务和不安全的分叉，验证服务端拒绝它们。裁决在另一个有文件权限的进程中完成，网页只读。待裁决时内核结束 SSE，控制台每 5 秒读取一次状态。确认原回执并由可信 Worker 恢复后，页面自动显示完成。即使手工把分叉地址改成扣账步骤，界面也只开放回执之后的纯计算节点，服务端会独立检查检查点。
+
+### 从强杀现场追到数字
+
+[独立支付代理](../scripts/real_llm/payment_proxy.py) 收到网关响应后不立即交给 Worker。[父进程](../scripts/real_llm/payment_experiment.py) 以只读连接确认两份数据库状态，拿自己创建的进程句柄调用 `Popen.kill()`。Windows 上该调用会走 `TerminateProcess`，POSIX 上为 `SIGKILL`。[Python 子进程接口](https://docs.python.org/3.11/library/subprocess.html#subprocess.Popen.kill)
+
+[双进程 HTTP 竞争测试](../tests/test_zombie_http.py) 把旧 Worker 保持在存活状态，停住它已经发出的包或已返回的响应。第二个进程用独立连接接管同一 WAL。恢复响应仍被拦住时先唤醒旧 Worker，这时唯一索引还没有支付回执，旧进程仍然必须被挡住。对不能查单的非幂等工具，恢复进程不会发出新请求，旧包却仍可能迟到入账。因此挂起后还要核查外部最终结果。
+
+[整批强杀](OUTBOX_PROTOCOL.md#batch-kill)同时截住 100 单的所有成功响应，第一个恢复进程也被杀。每个进程只从 WAL 接管，父进程从独立连接验证前两次中断时均无工具回执。第三代恢复后，用[校验器](../scripts/batch_outbox_audit.py)按事件序号切回当时，重建两份库的状态摘要。这里的 288 次中断使用模拟模型，与 Study v3 的 6 次真实 7B 工作流中断分开计数。
+
+[网关进程强杀测试](../tests/test_gateway_process.py) 则把内核留在线上，分别在网关写完流水但事务未提交、事务已提交但响应未送达时终止记账子进程。断开同一类 HTTP 连接后，用新连接读库。前一种情况中金额、代次、流水全部回滚，后一种全部保留。三类契约共 6 种组合。不透明上游在两种情况下都入队，其中一单并未扣账。这里用模拟模型，只测试进程退出和 WAL 恢复，不覆盖机器掉电。
+
+[本地写入失败测试](../tests/test_outbox_storage.py) 在事件、投影和任务头都写入同一未提交事务后，用临时库页数上限触发 `SQLITE_FULL`，或由延迟外键约束在 `COMMIT` 时拒绝提交。两个写入点 × 两种错误 × 三种上游能力共 12 组。准备失败时网关收到 0 次请求。回执写入失败时网关已经入账，换连接恢复后，查单、幂等重放、挂起各走自己的路径，12 组最终均只有一笔入账。页数上限只作用于测试库，没有填满物理磁盘。另有两个经办人同时提交相同回执的测试，只有一人能写入裁决事件。
+
+这组测试还发现，新的管理进程如果从未执行过任务，取消时会沿用它自己连接的 `NORMAL` 设置。修复后在 `run.stop_requested` 插入瞬间读到的 `PRAGMA synchronous` 从 1 变为 2。验证的是写入策略，未模拟整机断电。
+
+在 [Study v3](REAL_LLM_RECOVERY_REPORT.md#study-v3) 里先查 `workers.kill.ledger_before` 和 `local_before`，再按 `payment_proxy` 的请求序号核对 `ledger.operations` 与 `ledger.debits`。本地的 `local.events` 用于重新计算每一个状态哈希。独立的 `model_proxy` 只记录推理，不能拿推理次数代替扣账次数。
 
 ## DAG 调度与优先级
 
@@ -374,6 +470,8 @@ stateDiagram-v2
 
 ## 时间旅行与分支隔离
 
+带有外部写入的父任务多一道约束。`EventStore.fork()` 读取目标步骤开始前的检查点，逐一确认所有标记写操作都已完成。即使某个并行兄弟没有依赖边，只要当时仍在途，也拒绝这次分叉。继承已完成的前缀不会在新运行里重新发包。浏览器的 [safeCheckpoint](../frontend/src/traceUtils.ts) 与 [projectFork](../frontend/src/sim/fork.ts) 同样拦截这些检查点。
+
 在 [EventStore.fork()](../backend/kernel/store.py) 中，父运行须已结束，目标必须有自己的 `step.started`。因此已失败的运行也能从有输入检查点的步骤分叉。仅继承的步骤没有自己的输入检查点。
 
 ```mermaid
@@ -444,17 +542,20 @@ ORDER BY seq_id LIMIT 128;
 | --- | --- | --- |
 | 静态总览、追踪与预设分支 | [record()](../scripts/export_demo.py) 跑 Python 模拟器，导出 15 次运行和 3 条预设分支 | 录制时发生的事件、费用与分支结果 |
 | 真实 7B 强杀续传实证 | [RealRecovery.tsx](../frontend/src/views/RealRecovery.tsx) 直接读取[独立归档](../backend/chaos/real_llm_recovery.json) | 一轮本机 Qwen 实验的 21 次推理、父进程强杀、代理计数及分叉。静态站和单文件都能导出，切换滑块不会重跑模型 |
+| 副作用围栏与崩溃窗口 | [OutboxLab.tsx](../frontend/src/views/OutboxLab.tsx) 读取[实机流水](../backend/chaos/real_llm_outbox.json)和[多轮汇总](../backend/chaos/outbox_results.json) | `#/outbox` 切换上游能力、故障窗口和对照基线。[逐轮图](../frontend/src/views/outbox/RoundChart.tsx)按种子定位，正数表示 v3 耗时更长。选择幽灵写入后，[单笔流水](../frontend/src/views/outbox/WorkerRace.tsx)会显示网关最终流水与内核接纳的回执。即便在本机模式也只查归档，导出保留原始 JSON 字节 |
 | 静态模式修改分支参数 | 若与预设完全一致就加载录制，否则走 [projectFork()](../frontend/src/sim/fork.ts) | 假定父请求缓存已热，略去随机故障和后台排队。预览无有效事件哈希，不写入 SQLite |
 | 版本与调度对照 | [publish_comparisons.py](../scripts/publish_comparisons.py) 核对逐任务存档并生成 [tuning.json](../frontend/src/data/tuning.json) | 版本对照、调优批次和独立复测使用各自的种子与分母，不随滑块变化 |
 | 静态混沌实验室 | 初始加载已发布的基准摘要，调整参数并运行后调用 [simulateChaos()](../frontend/src/sim/chaos.ts) | 基于估算用量、分页与延迟的浏览器推演，不能据此推断本机 WAL 性能 |
 | 本机新建运行或分支 | `POST /api/runs` 或 `POST /api/runs/{id}/fork` | Python 调度、数据库提交、回放和 SSE。是否调用外部模型取决于 Provider 配置 |
 | 本机启动压测 | [Supervisor._benchmark()](../backend/supervisor.py) 在独立线程使用新的事件循环、数据库和模拟器 | 重新测量三组执行器，不会使用交互运行的模型密钥，也不会写入交互运行历史 |
 
-### 沿真实调用链核对一次强杀
+逐轮图默认画线性差值。若少数慢轮压扁了其他柱子，可打开「放大小差值」。对毫秒差值 $d$，纵坐标按 $\mathrm{sgn}(d)\ln(1+|d|)$ 缩放，正负共用同一上限。坐标标签反算回毫秒，表格始终展示原始数值。点选任一柱子后，可用左右键逐轮核对。[浏览器测试](../frontend/e2e/outbox.spec.ts)直接把每根柱子的方向、高度与归档内两组整数微秒差对照。
+
+### v2 · 沿真实调用链核对一次强杀
 
 [父进程](../scripts/real_llm/experiment.py) 启动临时 llama.cpp 与独立的[计数代理](../scripts/real_llm/service.py)。[子进程](../scripts/real_llm/worker.py) 把两个模型档位接到同一个本地 Qwen 服务。第四步的写事务中，只有写进程看得到尚未提交的 `llm.started`。外部读连接确认前三张模型回执和第四张工具回执后关闭。父进程终止自己拥有的写进程，随后由新进程恢复。这个屏障只存在于实验子类中。
 
-读[实测报告](REAL_LLM_RECOVERY_REPORT.md)时，先对照 `workers.kill.receipts` 与 `runs.case.events`，再用操作键把 `proxy` 请求和非缓存回执一一对应。用 `python -m scripts.run_real_llm_recovery --verify` 在没有 GPU 的机器上核对记录。需要替换业务层时，可对照[研究与 SQL 两种插件](../examples/README.md)找出任务图、工具和模型适配器的职责。
+读[v2 实测报告](REAL_LLM_RECOVERY_REPORT.md#study-v2)时，先对照 `workers.kill.receipts` 与 `runs.case.events`，再用操作键把 `proxy` 请求和非缓存回执一一对应。用 `python -m scripts.run_real_llm_recovery --verify` 在没有 GPU 的机器上核对记录。需要替换业务层时，可对照[研究与 SQL 两种插件](../examples/README.md)找出任务图、工具和模型适配器的职责。
 
 ### 在本机观察一次恢复
 

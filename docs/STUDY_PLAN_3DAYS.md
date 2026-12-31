@@ -38,10 +38,10 @@ if (-not (Test-Path $py)) { python -m venv .venv }
 
 | 入口 | 找什么 |
 | --- | --- |
-| [durable.py · execute_node](../backend/kernel/durable.py#L98) | 先调工具，再调模型，最后进入提交阶段。`worker_kill` 落在模型成功之后的哪一行？ |
-| [effects.py · tool](../backend/kernel/effects.py#L82) 和 [model](../backend/kernel/effects.py#L161) | 看函数开头。如果 `info` 已经指向成功回执，哪一次外部调用会被跳过？ |
-| [store.py · edit](../backend/kernel/store.py#L238) 和 [replay](../backend/kernel/store.py#L415) | 哪些修改一起提交？回放只执行状态转换，为什么不用再请求模型？ |
-| [durable.py · _begin](../backend/kernel/durable.py#L207) | 恢复时，哪些节点直接标成已完成？哪些节点还要补一次提交？ |
+| [durable.py · execute_node](../backend/kernel/durable.py#L100) | 先调工具，再调模型，最后进入提交阶段。`worker_kill` 落在模型成功之后的哪一行？ |
+| [effects.py · tool](../backend/kernel/effects.py#L85) 和 [model](../backend/kernel/effects.py#L177) | 看函数开头。如果 `info` 已经指向成功回执，哪一次外部调用会被跳过？ |
+| [store.py · edit](../backend/kernel/store.py#L267) 和 [replay](../backend/kernel/store.py#L535) | 哪些修改一起提交？回放只执行状态转换，为什么不用再请求模型？ |
+| [durable.py · _begin](../backend/kernel/durable.py#L225) | 恢复时，哪些节点直接标成已完成？哪些节点还要补一次提交？ |
 
 **把这三件事分开记。** SQLite WAL（预写日志）帮助数据库在重开后保持事务一致性。Event Sourcing（事件溯源）按业务事件重建状态。回执是持久化的工具或模型结果，告诉执行器哪些成功调用可以复用。只有一条 `llm.started` 时，远端究竟有没有完成仍然未知。
 
@@ -66,14 +66,22 @@ if (-not (Test-Path $py)) { python -m venv .venv }
 
 **用手画出来。** 在 [支付网关录制](../frontend/src/data/traces/05763c5beb9f5946a38a52e97cce1f4c.json) 中依次圈出 `#606 llm.completed`、`#608 worker.killed`、`#616 run.recovered`、`#697 step.resumed`、`#701 step.completed`。找到两个 `reuse_` 字段，再数一次 `mitigation` 的 `llm.started`。全库统一编号，其他任务会占用中间序号。
 
-**20 分钟做独立验证。** 上面的 SQL 试探特意绕过了正常应用写入路径。[事件投影](../backend/kernel/journal.py#L63) 还有自己的重复回执检查。下面的测试额外启动真实子进程，在两个尚未提交的事务中终止它，用库外 `.calls` 记录核对实际成功调用。只会终止测试自己启动的进程。
+**20 分钟做独立验证。** 上面的 SQL 试探特意绕过了正常应用写入路径。[事件投影](../backend/kernel/journal.py#L72) 还有自己的重复回执检查。下面的测试额外启动真实子进程，在两个尚未提交的事务中终止它，用库外 `.calls` 记录核对实际成功调用。只会终止测试自己启动的进程。
 
 ```powershell
 & $py -m pytest -q tests/test_durable.py::test_crash_reopen_exact_receipts
 & $py -m pytest -q "tests/test_process_recovery.py::test_recover_after_process_kill[after-tool-then-llm]"
 ```
 
-**最后 10 分钟合上代码。** 解释为什么远端已经执行、本地回执却没提交时，仍要靠下游识别稳定的幂等键。能说出这个窗口，才适合在简历里写「本次压测重复成功调用为零」。
+**最后 10 分钟，给复盘加一张外部账单。** 打开[副作用围栏](https://eason20050822.github.io/agentkernel-os/#/outbox)。按「可查询」「支持幂等」「不可查且不幂等」逐个切换。先猜恢复进程会再扣一笔、只查单，还是停下来。再运行下面的命令，对照 `upstream`、`debits`、`downstream` 三列。
+
+```powershell
+& $py -m examples.durable_outbox --policy queryable
+& $py -m examples.durable_outbox --policy idempotent
+& $py -m examples.durable_outbox --policy non_idempotent
+```
+
+合上代码解释为什么三组都只有一笔入账，最后一组却不能恢复。再想想，若进程写完意图就死了，连包都没发出去，本地能看出区别吗？去界面切到「已准备，尚未发包」，找出保守策略误挂起了多少单。[对照账本与人工裁决](../examples/README.md#outbox)
 
 ## Day 2 · 为什么只发一次推理，整个队列还会变慢？
 
@@ -175,15 +183,15 @@ if (-not (Test-Path $py)) { python -m venv .venv }
 
 1. 故障版返回 `no input checkpoint for report`。规格里有这个步骤，并不代表历史里有它的输入检查点。
 2. 修复版应看到 `parent=failed`、`child=completed`、`parent_unchanged=true`。画出继承的 9 个节点和重新运行的 `mitigation → watch → report`。重新运行节点仍可能命中共享缓存。
-3. 对照 [store.py · fork](../backend/kernel/store.py#L302)。切点取 `step.started` 应用前的状态，由 [`VMM.restore`](../backend/kernel/vmm.py#L504) 恢复到子运行的命名空间。只继承切点前已完成的步骤。父运行之后的事件不会倒灌进分支。
+3. 对照 [store.py · fork](../backend/kernel/store.py#L407)。切点取 `step.started` 应用前的状态，由 [`VMM.restore`](../backend/kernel/vmm.py#L504) 恢复到子运行的命名空间。只继承切点前已完成的步骤。父运行之后的事件不会倒灌进分支。
 
 **10 分钟把 Python 对到界面。** 打开[时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork)，保留默认检查点，点击「创建分支 B」。默认示例的父任务已经完成，所以可以从 `report` 分叉。选「从检查点起」对齐两侧计费范围，再改一次提示词，注意来源标签如何变化。
 
 | 在 [ForkLab.tsx](../frontend/src/views/ForkLab.tsx) 找到 | 说清楚什么 |
 | --- | --- |
-| [`source` 和 `exact`](../frontend/src/views/ForkLab.tsx#L317) | 预置参数完全匹配才会加载真实录制，自定义静态分支走浏览器推演 |
-| [`run()`](../frontend/src/views/ForkLab.tsx#L343) | 本机模式何时通过 API 创建新运行 |
-| [`Comparison`](../frontend/src/views/ForkLab.tsx#L183) 和 [`Cost`](../frontend/src/views/ForkLab.tsx#L112) | 为什么对比新增费用时，父分支也要从切点开始算 |
+| [`source` 和 `exact`](../frontend/src/views/ForkLab.tsx#L322) | 预置参数完全匹配才会加载真实录制，自定义静态分支走浏览器推演 |
+| [`run()`](../frontend/src/views/ForkLab.tsx#L348) | 本机模式何时通过 API 创建新运行 |
+| [`Comparison`](../frontend/src/views/ForkLab.tsx#L188) 和 [`Cost`](../frontend/src/views/ForkLab.tsx#L117) | 为什么对比新增费用时，父分支也要从切点开始算 |
 
 ## 最后 10 分钟 · 闭卷验收
 

@@ -7,9 +7,11 @@
 ![SQLite WAL](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 [![MIT License](https://img.shields.io/badge/License-MIT-17866B)](LICENSE)
 
-**面向长程多智能体的 AI Infra 运行时**支持 Time-Travel 分叉与 L1/L2/L3 上下文虚拟内存，通过 Event Sourcing 复用已提交回执（100 任务模拟压测中**重复成功调用为 0**），通过 Singleflight 让槽与合流使高延迟场景下的**成功任务 P95 降低 40.81%**（四对实验的降幅中位数）。
+**面向长程多智能体的 AI Infra 运行时**。v3 用两阶段 Outbox、代次围栏和查单恢复处理外部写操作。在 7,200 单已扣账、未记回执的沙箱对照中，重复入账从 5,449 笔降至 0，1,844 单转人工核实。
 
-[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos) · [真实 7B 实证](https://eason20050822.github.io/agentkernel-os/#/chaos?evidence=7b)
+支持 Time-Travel 分叉与 L1/L2/L3 上下文虚拟内存，通过 Event Sourcing 复用已提交回执（100 任务模拟压测中**重复成功调用为 0**），通过 Singleflight 让槽与合流使高延迟场景下的**成功任务 P95 降低 40.81%**（四对实验的降幅中位数）。
+
+[在线控制台](https://eason20050822.github.io/agentkernel-os/) · [执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace) · [时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork) · [混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos) · [真实 7B 实证](https://eason20050822.github.io/agentkernel-os/#/chaos?evidence=7b) · [副作用围栏](https://eason20050822.github.io/agentkernel-os/#/outbox)
 
 [三天上手指南](docs/STUDY_PLAN_3DAYS.md) · [架构与源码](docs/ARCHITECTURE_AND_WALKTHROUGH.md) · [压测报告与原始数据](docs/CHAOS_BENCHMARK_REPORT.md) · [面试手册](docs/INTERVIEW_PLAYBOOK.md) · [应用接入](examples/README.md)
 
@@ -20,11 +22,13 @@
 1. 打开[执行追踪](https://eason20050822.github.io/agentkernel-os/#/trace)，点「崩溃」。时间线定位到故障节点，右侧显示事件序号、输入检查点和恢复记录。缩放、展开子调用，或切换到 DAG 看并行关系。
 2. 打开[时间旅行](https://eason20050822.github.io/agentkernel-os/#/fork)，保留支付网关任务的「提交处置建议」检查点，点「创建分支 B」。选择「从检查点起」，对照两条分支的最终建议、超时重试和新增费用。
 3. 在[混沌实验室](https://eason20050822.github.io/agentkernel-os/#/chaos)看三组实测。调高 Worker 中断概率再推演，留意数据来源标签。想把参数真正交给 Python，启动下方的本机模式。
+4. 进入[副作用围栏](https://eason20050822.github.io/agentkernel-os/#/outbox)，先看「可查询」组的两份账本，再切到「不可查且不幂等」，检查哪些下游步骤被拦住了。
 
 | 数据来源 | 可以做什么 | 计算发生在哪里 |
 | --- | --- | --- |
 | 静态回放 | 拖动时间轴、检查事件、对比预先跑出的分支、查看 100 任务报告 | 仓库收录了本机模拟器生成的 15 个任务和 3 个分支，浏览器按需读取 |
 | 真实 7B 实证 | 查看六步回执、切换占槽与让槽时间线、导出代理记录 | 本机 Qwen2.5-Coder 7B 实跑后的固定归档，网页不发送推理请求 |
+| 副作用围栏 | 对照旧回执、上游账本与 100 单多轮统计，导出归档 | 单笔来自 7B 进程强杀，批量对照来自独立的可控中断实验，浏览器没有扣账能力 |
 | 浏览器推演 | 在 Pages 自定义分叉和故障率，离线探索可能的影响 | 浏览器估算，界面和导出均标明来源 |
 | 本机执行 | 发起或取消任务、流式观察、从检查点分叉、重跑三组实验 | FastAPI、asyncio 和本机 SQLite WAL。压测固定使用模拟器 |
 
@@ -43,9 +47,59 @@
 
 </details>
 
+## v3 · 网关扣账成功，Worker 还没存回执就死了
+
+同一个订单键，数据库里只有一张 `tool.completed`，外部却可能扣了两笔。v3 在发包前把意图、操作键、请求摘要和代次一起写进 WAL。响应回来后，再校验所有权和代次，提交工具回执。两个事务之间没有数据库锁。
+
+| 上游能做什么 | 崩溃后内核怎么做 | 下游何时继续 |
+| --- | --- | --- |
+| 支持幂等 | 换用新代次，沿用原键和原参数请求已有结果 | 拿到匹配回执 |
+| 可以查单 | 先 `RECONCILING`。已入账就直接回填，只有查询同时挡住旧请求并确认未入账时才允许新发 | 回执提交后 |
+| 两者都做不到 | 撤销本地许可，记入 `AMBIGUOUS_SIDE_EFFECT` 队列 | 经办人确认原回执后恢复，已补偿或未执行就关闭任务 |
+
+### Study v3 · 真进程强杀，独立 HTTP 代理查账
+
+本机 Qwen2.5-Coder 7B 驱动六步工作流。第 4 步的支付代理截住网关成功响应，父进程只读核对到一笔入账、三张模型回执、零张支付回执，再用 `TerminateProcess` 结束 Worker。六个独立场景共强杀 **6 次**，外部代理记录了 33 次推理 POST 和 11 次网关 POST。金额由沙箱事先固定，模型没有付款权限。
+
+| 可查询网关 | 发出强杀前的间隔 | 恢复请求 | 最终入账 | 本地支付回执 |
+| --- | ---: | --- | ---: | ---: |
+| v2 | 25.344 ms | 再发一次 `execute` | 2 笔，共 2,500 分 | 1 张 |
+| v3 | 23.555 ms | 只发一次 `reconcile` | 1 笔，共 1,250 分 | 1 张 |
+
+间隔从代理读完成功响应算到父进程发出强杀指令，包含两侧读库时间。屏障刻意留住了这个窗口。幂等组两版都收到 `APPLIED → REPLAYED`，重发一次但只记一笔。不可查且不幂等时，v3 只完成 3/6 步，保留一条待裁决记录，恢复后没有再调用网关或模型。每组只做一次实机验证。
+
+[六组强杀现场](docs/REAL_LLM_RECOVERY_REPORT.md#study-v3) · [实机证据 JSON](backend/chaos/real_llm_outbox.json) · [采集脚本](scripts/run_study_v3.py)
+
+### 100 单一批，72 轮同负载对照
+
+每组在同一故障点跑 7,200 单。表中只统计**上游已记账、本地还没有工具回执**这个窗口。模型用模拟器，账本和事件库各自用 SQLite WAL，单独提交和核对。另用[原版 v2.0.0 复核](docs/OUTBOX_PROTOCOL.md#对照组是否还等同于原版)六种负载下的 43,200 单，付款与恢复结果均与兼容路径一致。
+
+| 运行方式 | 实际入账 | 重复入账 | 查询回填 | 待裁决 | 自动完成 | 共同 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard-Retry | 12,649 | 5,449 | 0 | 0 | 7,200 | 45.91 ms |
+| v2 未标记工具路径 | 12,649 | 5,449 | 0 | 0 | 7,200 | 163.47 ms |
+| v3 副作用围栏 | 7,200 | **0** | 3,605 | 1,844 | 5,356 | 181.12 ms |
+
+- **自动完成率**降至 **74.39%**。3,605 笔可查订单全部取回原回执，1,751 笔由幂等网关去重。其余 1,844 笔停在队列里，不能当成成功。
+- **P95 的比较**只取三组都适合自动完成的 5,356 单。v3 减 v2 的配对均差为 **+17.65 ms**（95% 区间 −17.55 至 +64.06 ms）。区间跨过零，不能断言谁更快。无故障时为 **+15.89 ms**（95% 区间 −1.81 至 +45.18 ms），全部可查时为 **−6.07 ms**（95% 区间 −64.30 至 +51.31 ms）。计时不含人工等待。
+- **无故障时的相对开销**在两批数据里都能看到。逐轮计算 `(v3 P95 / v2 P95 − 1) × 100%` 再取平均，主实验为 +16.97%（95% 区间 +2.08% 至 +42.82%），新种子复核为 +13.87%（95% 区间 +2.14% 至 +31.30%）。每轮基线不同，这个比例不能用两列平均耗时直接相除。
+- **含排队的补充分析**从提交整批订单开始计时。无故障时 v3 的 P95 平均多 60.35 ms，95% 区间为 +12.43 至 +126.60 ms。混合故障组反而少 140.59 ms，但 v3 挂起了约四分之一的订单，实际执行的下游工作更少。[查看每组配对区间](docs/OUTBOX_BENCHMARK_REPORT.md#把入场排队也算进去)
+- **旧 Worker 苏醒**时，v2 有 3,600 次上游旧写覆盖，另有 3,600 次本地先收下旧回执。v3 的接收端和内核分别拒绝了这两类迟到写入。[按种子看网关流水与本地回执](https://eason20050822.github.io/agentkernel-os/#/outbox?window=ZOMBIE_STALE_WRITE)
+- **误挂起**同样要计数。意图已提交、请求尚未发出时强制中断，若上游没有查询和幂等能力，7,200 单即使一笔都没扣，也全部挂起。旧包能否被拦下取决于网关是否检查代次。
+
+**换一批订单复核。** 另外 72 个种子中，已扣账混合组 v2 多扣 5,413 笔，v3 仍为 0，1,850 单转人工。共同 P95 配对差变为 −25.72 ms（95% 区间 −81.45 至 +21.91 ms）。两次测量均未证明稳定提速。无故障时把排队算进去，复核组多 61.71 ms，区间也跨零。[逐项复核](docs/OUTBOX_REPLICATION.md)
+
+**如果恢复进程也死了呢？** [连续两次强杀](docs/OUTBOX_PROTOCOL.md#batch-kill)中，父进程对整批订单拦截响应，先后强杀 288 个进程。两组各 7,200 单，v2 多扣 10,898 笔，v3 多扣 0 笔，仍有 1,844 单必须人工核实。这组实验用模拟模型和真实 WAL，不计入上面的 P95。
+
+**零重复有前提。** 网关必须保留已确认的流水。用旧副本接管同一批 100 单时，沿用原标识却缺失后 50 笔记录，v3 仍会多扣 38 笔。显式标记账本已更换可以阻止重发，代价是 100 单全部转人工。[查看反例与逐单证据](docs/OUTBOX_PROTOCOL.md#gateway-failover)
+
+[打开副作用围栏](https://eason20050822.github.io/agentkernel-os/#/outbox) · [六种负载与置信区间](docs/OUTBOX_BENCHMARK_REPORT.md) · [预设实验方案](docs/OUTBOX_PROTOCOL.md) · [协议与限制](docs/ARCHITECTURE_AND_WALKTHROUGH.md#outbox) · [本机复核](examples/README.md#outbox)
+
+[![网关入账、本地回执与恢复后两版执行路径的逐笔对照](docs/images/outbox.png)](https://eason20050822.github.io/agentkernel-os/#/outbox)
+
 ## 本机 Qwen 7B · 进程被杀之后还要再推理吗？
 
-本轮在 Intel Core i9-14900HX 上用 4 个 CPU 线程运行 Qwen2.5-Coder 7B Instruct Q4_K_M。在支付网关的六步演练中，父进程从 SQLite WAL 确认前三张模型回执，在第四步工具已完成、模型请求尚未发出时用 `TerminateProcess` 终止 Worker。新进程从头重跑需要 **158.44 s**，从断点续传只需 **117.57 s**，本轮少等 **40.87 s**。独立 HTTP 代理记录了强杀前 3 次、恢复后 3 次请求，前三步均未重发。
+v2 续传实验在 Intel Core i9-14900HX 上用 4 个 CPU 线程运行 Qwen2.5-Coder 7B Instruct Q4_K_M。在支付网关的六步演练中，父进程从 SQLite WAL 确认前三张模型回执，在第四步工具已完成、模型请求尚未发出时用 `TerminateProcess` 终止 Worker。新进程从头重跑需要 **158.44 s**，从断点续传只需 **117.57 s**，本轮少等 **40.87 s**。独立 HTTP 代理记录了强杀前 3 次、恢复后 3 次请求，前三步均未重发。
 
 | 想核实什么 | 实测证据 |
 | --- | --- |
@@ -55,7 +109,7 @@
 
 [查看实证页与模型原文](https://eason20050822.github.io/agentkernel-os/#/chaos?evidence=7b) · [实测报告与复现命令](docs/REAL_LLM_RECOVERY_REPORT.md) · [原始代理日志和事件摘要](backend/chaos/real_llm_recovery.json) · [采集脚本](scripts/run_real_llm_recovery.py)
 
-原运行第 3 至 6 步的模型回答相同，对应四次独立请求。零重发按步骤操作键统计，不能用文本相似度判断。这是共享主机上的单轮实测，未覆盖上游已执行而本地回执尚未提交的故障窗口。v2 的 100 任务压测与 19,200 条历史任务记录单独保存，数据口径见下方报告。
+原运行第 3 至 6 步的模型回答相同，对应四次独立请求。零重发按步骤操作键统计，不能用文本相似度判断。这轮 CPU 实验测的是本地工具回执已提交后的恢复。网关已执行而本地回执尚未提交的窗口见 [Study v3](docs/REAL_LLM_RECOVERY_REPORT.md#study-v3)。v2 的 100 任务压测与 19,200 条历史任务记录单独保存，数据口径见下方报告。
 
 ## 把已有 Agent 接入内核
 
@@ -64,13 +118,16 @@
 | 示例 | 本地命令 | 观察点 |
 | --- | --- | --- |
 | [多路研究](examples/durable_deepresearch_dag.py) | `python -m examples.durable_deepresearch_dag` | 两份资料年份不同，补查登记表，恢复后只改写报告 |
+| [沙箱扣账](examples/durable_outbox.py) | `python -m examples.durable_outbox --policy queryable` | 首次响应丢失，换一个运行时先查账再继续 |
 | [只读 SQL 归因](examples/durable_sql_pipeline_dag.py) | `python -m examples.durable_sql_pipeline_dag` | 三次查询拆解渠道贡献，模型重试复用查询回执，来源独立熔断 |
 
-两个教学应用使用离线模板和临时数据库，便于检查每条回执。接入自有检索、数据源和生成模型前，先读[应用与平台的职责边界](examples/README.md)。
+研究与 SQL 工作流使用离线模板，沙箱扣账使用模拟模型。三个示例默认使用临时数据库，便于检查每条回执。接入自有检索、数据源和生成模型前，先读[应用与平台的职责边界](examples/README.md)。
 
 ## 在自己的机器上运行
 
 只想离线演示时，将[单文件控制台](https://eason20050822.github.io/agentkernel-os/AgentKernel-OS.html)另存为 HTML 后双击打开。六步模型原文、分叉、时间线和 JSON 导出都在文件内，查阅 GitHub 源码链接才需要联网。
+
+核对版本时，打开[线上发布清单](https://eason20050822.github.io/agentkernel-os/revision.json)。其中的 `commit` 对应构建提交，`sha256` 列出实际上传的页面、资源和单文件版摘要。下载后可用 `Get-FileHash .\AgentKernel-OS.html -Algorithm SHA256` 对照该文件条目。
 
 要启动可执行新任务的本机服务，需要 Python 3.10+、Node.js 24 和 npm。首次启动需要联网安装依赖。默认不配置密钥即可运行，之后可以离线启动。
 
@@ -83,7 +140,7 @@ Set-Location agentkernel-os
 脚本管理项目内的 `.venv`、前端依赖和生产构建。默认打开[本机控制台](http://127.0.0.1:5173/?local=1#/overview)，[API 文档](http://127.0.0.1:8000/docs)列出完整请求结构。按 Ctrl+C 停止。若端口占用，可用 `.\start_local.ps1 -ApiPort 8100 -WebPort 5174`。其他系统可在仓库根目录运行 `python3 -m scripts.serve`。
 
 - 已有构建时，`.\start_local.ps1 -SkipInstall` 直接启动。修改前端源码或录制数据后请重新构建。
-- 自行生成单文件版时，在安装了前端依赖的仓库根目录运行 `npm --prefix frontend run standalone`，双击 `artifacts/AgentKernel-OS.html`。该文件内嵌四个面板、字体、图标和所有录制，支持断网打开。运行 `npm --prefix frontend run test:standalone` 可用 Playwright 验收。
+- 自行生成单文件版时，在安装了前端依赖的仓库根目录运行 `npm --prefix frontend run standalone`，双击 `artifacts/AgentKernel-OS.html`。该文件内嵌五个面板、字体、图标和回放所需的归档，支持断网打开。运行 `npm --prefix frontend run test:standalone` 可用 Playwright 验收。
 - `.\start_local.ps1 -SmokeTest` 使用临时数据库、强制模拟器，验证前端资源、SSE 和最终回放后退出。需先完成首次安装和构建。
 - 在本机「新建运行」中选择支付网关、推理服务或数据仓库，保留演示故障。等任务完成，选中带工具的步骤，修改观测值并分叉。新分支有独立的运行 ID，父分支仍可核对。
 
@@ -142,12 +199,13 @@ npm --prefix frontend run build
 | 任务排队、优先级和限流如何协作？ | [跨任务调度器](backend/kernel/scheduler.py) |
 | 多个请求如何共用一次推理，让等待者交还执行槽？ | [单飞与二次校验](backend/kernel/cache.py) · [两槽压力测试](tests/test_slot_lending.py) · [边界回归](tests/test_singleflight.py) |
 | 崩溃后如何判断某个调用已经完成？ | [执行循环](backend/kernel/durable.py) · [调用与重试](backend/kernel/effects.py) · [事件投影](backend/kernel/journal.py) |
+| 库外已执行却丢了响应，谁能决定是否重发？ | [Outbox](backend/kernel/outbox.py) · [代次校验与投影](backend/kernel/intent_log.py) · [HTTP 适配器](backend/kernel/side_effects.py) · [独立账本](backend/chaos/ledger.py) |
 | 分叉边界上还有兄弟节点在运行，哪些结果可以继承？ | [存储事务与分叉](backend/kernel/store.py) · [真实进程强杀测试](tests/test_process_recovery.py) |
 | 预算只剩 256 token 时，什么内容留在热窗？ | [三级内存](backend/kernel/vmm.py) · [全文排序](backend/kernel/retrieval.py) · [证据摘录](backend/kernel/excerpt.py) · [50 步记忆实验](backend/chaos/memory_bench.py) |
 | 路由、熔断、缓存各自节省了什么？ | [路由与熔断](backend/kernel/router.py) · [缓存](backend/kernel/cache.py) · [费用分母](backend/chaos/metrics.py) |
 | 如何从事件恢复时间线？ | [SSE 和查询](backend/main.py) · [Span 与 Chrome Trace](backend/telemetry.py) · [火焰图](frontend/src/components/Waterfall.tsx) |
 
-`POST /api/runs` 接受场景配置或自定义 `RunSpec`。以下命令在已启动的本机模拟器上发起任务，跟踪到结束后校验日志并创建新分支。
+`POST /api/runs` 接受场景配置或只读 `RunSpec`。外部写操作只能由可信宿主显式注入适配器。以下命令在已启动的本机模拟器上发起任务，跟踪到结束后校验日志并创建新分支。
 
 ```powershell
 $api = 'http://127.0.0.1:8000/api'
@@ -170,12 +228,17 @@ SSE 的 `id` 是全库单调递增的事件序号。断线后用 `Last-Event-ID`
 
 ## 工程边界与检查
 
-**故障保证落在已提交回执上。** 恢复可以复用 SQLite 中已提交的模型和工具结果。若远端已执行但本地回执尚未提交，仍需下游接受并去重幂等键。演示工具为本地读、聚合与核对，未接入真实写操作。运行时按单进程、单写者设计，优先级改变等待顺序，运行中的外部调用保留槽位。模拟中断与测试中的 OS 级强杀分别验证。
+**保证范围**由上游能力决定。普通模型请求在回执提交前仍可能重复计费。显式声明 `side_effect` 的工具由 Outbox 托管，可靠去重和强一致查单都需要接收端配合。无法证实结果时只保证不盲目重发。代次在同一个未回退的日志库内递增，独立数据库之间没有选主，不能承诺任意第三方服务端到端恰好一次。沙箱支付只写隔离账本，未接触真实资金。
 
 ```powershell
 python -m pytest -q
 python -m pytest -q --cov=backend --cov-branch --cov-report=term-missing
 python -m scripts.run_real_llm_recovery --verify
+python -m scripts.run_study_v3 --check
+python -m scripts.benchmark_outbox --check
+python -m scripts.batch_outbox --check
+python -m scripts.replicate_outbox --check
+python -m scripts.gateway_failover --check
 ruff check backend examples scripts tests
 ruff format --check backend examples scripts tests
 Set-Location frontend
@@ -187,6 +250,8 @@ npm run build
 npx playwright install chromium
 npm run test:e2e
 npm run test:a11y
+npm run standalone
+npm run test:standalone
 npm run capture
 ```
 
