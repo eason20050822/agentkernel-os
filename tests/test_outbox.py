@@ -14,7 +14,7 @@ from backend.chaos.ledger import DESTINATION, Ledger, Order
 from backend.chaos.windows import AFTER, BEFORE, CLEAN, Case, Gateway, Window
 from backend.kernel.durable import Runtime, WorkerKilled
 from backend.kernel.effects import RetryPolicy
-from backend.kernel.intent_log import AMBIGUOUS, PREPARED, RECONCILING, StaleFence
+from backend.kernel.intent_log import AMBIGUOUS, PREPARED, RECONCILING, StaleFence, apply_intent
 from backend.kernel.journal import IntegrityError, digest
 from backend.kernel.outbox import Review, ReviewRequired, resolve
 from backend.kernel.side_effects import Proof
@@ -85,6 +85,78 @@ class Adapter:
     async def reconcile(self, **identity):
         self.queries.append(identity)
         return Proof(status="APPLIED", output="found", **identity)
+
+
+@pytest.mark.parametrize("mode", ["memory", "rollback", "refused_sync"])
+async def test_no_send_when_a_connection_cannot_make_intents_durable(tmp_path, mode):
+    """A connection can accept SQL while declining the requested durability level."""
+    with EventStore(":memory:" if mode == "memory" else tmp_path / "log.db") as store:
+        api = Adapter()
+        runtime = engine(store, api)
+        if mode != "memory":
+            store.create(payment(), run_id="0")
+        if mode == "rollback":
+            assert store.db.execute("PRAGMA journal_mode=DELETE").fetchone()[0] == "delete"
+        if mode == "refused_sync":
+
+            def refuse_upgrade(action, setting, value, *unused):
+                if action == sqlite3.SQLITE_PRAGMA and setting == "synchronous" and value:
+                    return sqlite3.SQLITE_IGNORE
+                return sqlite3.SQLITE_OK
+
+            store.db.set_authorizer(refuse_upgrade)
+            with pytest.raises(IntegrityError, match="durable outbox writes"):
+                await runtime.execute("0")
+        else:
+            with pytest.raises(ValueError, match="file-backed WAL"):
+                if mode == "memory":
+                    await runtime.run(payment(), run_id="0")
+                else:
+                    await runtime.execute("0")
+        assert kinds(store) == ([] if mode == "memory" else ["run.created"])
+        assert not store.outbox("0")
+        assert not api.executions and not api.queries and runtime.provider.calls == 0
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+async def test_fault_injected_after_prepare_but_before_io_obeys_the_declared_policy(
+    tmp_path, policy
+):
+    case = Case(0, policy, 600, 0, CLEAN)
+    with Ledger(tmp_path / "bank.db") as bank, EventStore(tmp_path / "local.db") as db:
+        bank.provision([Order(case.key, policy, 600, True)])
+        run = engine(db, Gateway(bank, {case.key: Window(case)}, 1))
+        spec = payment(policy, injections=(Injection(step="pay", fault="tool_crash"),))
+        await run.run(spec, run_id="0")
+        orders = bank.snapshot()
+        tokens = [e["seq_id"] for e in db.events("0") if e["kind"] == PREPARED]
+        expected = {
+            "non_idempotent": [],
+            "queryable": ["ABSENT_FENCED", "APPLIED"],
+            "idempotent": ["APPLIED"],
+        }[policy]
+        assert [op["outcome"] for op in orders["operations"]] == expected
+        assert len(tokens) == 1 + int(bool(expected))
+        assert all(op["token"] == tokens[-1] > tokens[0] for op in orders["operations"])
+        assert len(orders["debits"]) == kinds(db).count("tool.completed") == int(bool(expected))
+        assert db.replay("0")["status"] == ("completed" if expected else AMBIGUOUS)
+        assert run.provider.calls == (2 if expected else 0)
+
+
+async def test_invalid_destination_and_exhausted_delivery_budget_do_not_issue_permits(tmp_path):
+    with EventStore(tmp_path / "local.db") as db:
+        api = Adapter()
+        run = engine(db, api)
+        spec = payment()
+        db.create(spec, run_id="0")
+        with pytest.raises(ReviewRequired, match="no_delivery_budget"):
+            await run.outbox.deliver("0", spec.steps[0], {}, attempts=0, delay=run.retry.delay)
+        api.destination = "  "
+        with pytest.raises(ValueError, match="destination"):
+            await run.execute("0")
+        assert db.replay("0")["status"] == "failed"
+        assert PREPARED not in kinds(db) and not db.outbox("0")
+        assert not api.executions and not api.queries
 
 
 @pytest.mark.parametrize("policy", POLICIES)
@@ -556,6 +628,15 @@ async def test_no_dispatch_with_altered_identity_action_or_unconfirmed_proof(tmp
             return
         req, action = runtime.outbox.prepare("0", step, {})
         before = db.events()
+        # A detached callback has no captured owner context. The receipt and
+        # pure reducer must still reject a prior token and a repeated prepare.
+        with pytest.raises(StaleFence, match="receipt superseded"):
+            late = Proof(**old.identity, status="APPLIED", output="late")
+            runtime.outbox.commit("0", step, old, late, "execute", 1)
+        state = db.replay("0")
+        repeated = next(e for e in reversed(before) if e["kind"] == PREPARED)
+        with pytest.raises(StaleFence, match="non-increasing fence"):
+            apply_intent(state, state["steps"]["pay"], repeated)
         for k, value in (
             ("request_hash", "0" * 64),
             ("idempotency_key", "other:pay:tool"),

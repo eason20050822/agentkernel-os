@@ -199,6 +199,34 @@ def test_query_and_stalled_send_linearize_in_either_order(tmp_path):
         assert all(o["high_water"] == 2 and o["debited"] == 600 for o in snapshot["orders"])
 
 
+@pytest.mark.parametrize("token", [True, 0, -1, 2**63, 1.5, "7"])
+def test_invalid_tokens_cannot_advance_the_receiver_or_debit(tmp_path, token):
+    case = Case(0, "queryable", 600, 0, CLEAN)
+    with Ledger(tmp_path / "bank.db") as bank:
+        bank.provision([Order(case.key, case.policy, case.cents, True)])
+        before = bank.snapshot()
+        with pytest.raises(ValueError, match="invalid token"):
+            upstream(bank, make_dispatch(case, token))
+        assert bank.snapshot() == before
+
+
+def test_invalid_sender_cannot_reserve_a_high_epoch_by_sending_a_bad_body(tmp_path):
+    case = Case(0, "queryable", 600, 0, CLEAN)
+    with Ledger(tmp_path / "bank.db") as bank:
+        bank.provision([Order(case.key, case.policy, case.cents, True)])
+        req = make_dispatch(case, 91)
+        with pytest.raises(ValueError, match="invalid lab request"):
+            upstream(bank, req, "invalid")
+        with pytest.raises(ValueError, match="unprovisioned"):
+            upstream(bank, Dispatch("other:pay:tool", 91, req.body))
+        reply = bank.handle("execute", case.key, 91, req.request_hash, "{}", generation=1)
+        assert reply.code == 409 and reply.outcome == "INVALID_BODY" and reply.proof is None
+        snapshot = bank.snapshot()
+        assert snapshot["orders"][0]["high_water"] == 0 and not snapshot["debits"]
+        assert upstream(bank, make_dispatch(case, 1)).outcome == "APPLIED"
+        assert len(bank.snapshot()["debits"]) == 1
+
+
 @pytest.mark.parametrize("policy", ["idempotent", "queryable", "non_idempotent"])
 def test_remote_guard_before_any_balance_change(tmp_path, policy):
     case = Case(0, policy, 600, 0, CLEAN)
