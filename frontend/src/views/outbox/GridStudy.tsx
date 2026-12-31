@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpRight, ChevronDown, FlaskConical, Scale } from 'lucide-react'
 import { RoundChart } from './RoundChart'
+import { GatewayFailover } from './GatewayFailover'
 import { integer } from '../../format'
 import { docs, scenarioKeys, scenarios, type Scenario } from './data'
 import { grid, saveGrid } from './grid'
@@ -63,7 +64,7 @@ function Results({ data }: { data: Cohort }) {
     ['判定 P95 · ms', (r) => ms(r.decision_p95_ms)],
   ]
   return (
-    <table className="ob-grid-table" aria-label="三组沙箱账本与耗时指标">
+    <table className="ob-grid-table ob-primary" aria-label="三组沙箱账本与耗时指标">
       <thead>
         <tr>
           <th scope="col">指标</th>
@@ -240,6 +241,7 @@ export default function GridStudy({
         <Paired data={data} baseline={baseline} setBaseline={setBaseline} />
       </div>
       <RoundChart scenario={scenario} baseline={baseline} />
+      <GatewayFailover />
       <div className="ob-method">
         <details>
           <summary>

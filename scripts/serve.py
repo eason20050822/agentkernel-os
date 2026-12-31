@@ -26,7 +26,12 @@ HOST = "127.0.0.1"
 MIN_PYTHON = (3, 10)
 # The console imports these files from outside frontend/. They must participate
 # in cache invalidation and keep their original relative paths in staged builds.
-PUBLIC_ARCHIVES = ("real_llm_recovery.json", "real_llm_outbox.json", "outbox_results.json")
+PUBLIC_ARCHIVES = (
+    "real_llm_recovery.json",
+    "real_llm_outbox.json",
+    "outbox_results.json",
+    "outbox_failover.json",
+)
 
 
 def arguments(argv: list[str]) -> argparse.Namespace:

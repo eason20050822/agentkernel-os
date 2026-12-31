@@ -108,6 +108,8 @@ def combine(legacy: dict, study: dict) -> str:
 
 “间隔”从代理读完网关响应到发出强杀指令，含只读现场核对。屏障刻意扩大了窗口，不能据此估计自然崩溃概率。重启耗时从创建新进程到退出，包含 Python 启动、WAL 恢复及剩余推理。每组只做一次实机强杀，不用它推算 P95。耗时的配对区间另见 [100 单实验](OUTBOX_BENCHMARK_REPORT.md)。
 
+六次实机强杀期间，上游一直保留原账本。若网关接管时丢失已确认的流水，原键和新代次也可能拦不住重复入账。另测的[旧副本反例](OUTBOX_PROTOCOL.md#gateway-failover)使用模拟模型，不能和本节的真实推理混为一组。
+
 ### 归档与复现
 
 - 采集区间为 `{study["started_utc"]}` 至 `{study["finished_utc"]}`。{study["host"]["os"]}，Python {study["host"]["python"]}，SQLite {study["host"]["sqlite"]}，设备 {engine["device"]}，`{receiver}`。

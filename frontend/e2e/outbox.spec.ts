@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import grid from '../../backend/chaos/outbox_results.json' with { type: 'json' }
+import replicas from '../../backend/chaos/outbox_failover.json' with { type: 'json' }
 import study from '../../backend/chaos/real_llm_outbox.json' with { type: 'json' }
 import { expect, fits, test } from './fixture'
 
@@ -55,6 +56,28 @@ for (const width of [1440, 375, 320]) {
       await expect(inspect).toContainText('AMBIGUOUS_SIDE_EFFECT')
       await page.goBack()
       await expect(page.locator('.ob-flow')).toContainText('REPLAY')
+    })
+
+    test('网关丢失历史时单列反例，保留重复入账金额和显式换标识的代价', async ({ page }) => {
+      await page.goto(base)
+      const summary = page.locator('.ob-replica summary')
+      await summary.press('Enter')
+      const table = page.getByRole('table', { name: '三种网关接管结果' })
+      await expect(table).toBeVisible()
+      const { caught_up, stale, new_identity } = replicas.branches
+      await expect(table.locator('tbody td')).toHaveText(
+        [caught_up, stale, new_identity].flatMap((r) =>
+          [r.operations, r.duplicates, r.held].map(String),
+        ),
+      )
+      await expect(page.locator('.ob-replica')).toContainText(integer(stale.extra_cents) + ' 沙箱分')
+      await expect(page.getByRole('link', { name: '复现反例' })).toHaveAttribute(
+        'href',
+        /OUTBOX_PROTOCOL.md#gateway-failover$/,
+      )
+      await fits(page)
+      await summary.press('Enter')
+      await expect(table).toBeHidden()
     })
 
     test('六种负载的每列计数和配对区间均来自同一份逐单归档', async ({ page }) => {
@@ -246,8 +269,10 @@ test('键盘切换和前进后退保留焦点，各契约独立记住正在查�
 
 test('浏览器导出保留数字表示、事件摘要和归档原始字节', async ({ page }) => {
   await page.goto(base)
+  await page.locator('.ob-replica summary').click()
   for (const [label, name] of [
     ['导出实机记录', 'real_llm_outbox.json'],
+    ['导出接管记录', 'outbox_failover.json'],
     ['导出对照汇总', 'outbox_results.json'],
   ]) {
     const pending = page.waitForEvent('download')

@@ -432,7 +432,7 @@
   font-family: var(--mono);
   font-size: 13px;
 }
-.ob-grid-table tr > :last-child {
+.ob-primary tr > :last-child {
   color: var(--mint);
   background: #39e1bd08;
 }
@@ -663,8 +663,37 @@
 .ob-batch tbody tr:last-child :is(td, th) {
   color: var(--mint);
 }
+.ob-replica {
+  margin-top: 16px;
+  border-block: 1px solid var(--line);
+  padding-block: 10px;
+}
+.ob-replica .ob-measures {
+  padding-block: 12px;
+}
+.ob-replica h3 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.ob-replica p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 12px;
+}
+.ob-replica tbody tr:nth-child(2) td:nth-child(3) {
+  color: #ff9fb4;
+  background: #281e29;
+}
+.ob-replica .actions {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.ob-replica .text-link {
+  min-height: 30px;
+}
 .ob-method {
-  margin-top: 18px;
+  margin-top: 14px;
   align-items: flex-start;
 }
 .ob-method details {
