@@ -64,6 +64,9 @@ class Supervisor:
         # before any await. A process exit during child drain cannot undo it.
         marked = bool(self.store.get(run_id)["state"].get("side_effects"))
         if marked:
+            # A separate supervisor may cancel without ever dispatching a tool.
+            # Its own connection must sync this revocation as strictly as an intent.
+            self.store.require_durable_writes()
             with self.store.edit(run_id) as tx:
                 if tx.state["status"] not in FINAL:
                     terminate(tx, "run.cancelled", reason="user")
