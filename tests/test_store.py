@@ -129,7 +129,13 @@ def test_canonical_image_bytes_are_the_bytes_that_were_hashed():
         state = store.replay(rid)
         assert digest_json(image) == state["memory"]["hash"]
         assert encode(state) == store.db.execute("SELECT state FROM runs").fetchone()[0]
-        for seq, raw in store.db.execute("SELECT seq_id, state FROM checkpoints"):
+        # replay() closes its read snapshot with ROLLBACK. Python 3.10's sqlite3
+        # resets active cursors on that connection, so finish the scan first.
+        checkpoints = store.db.execute(
+            "SELECT seq_id, state FROM checkpoints WHERE run_id=? ORDER BY seq_id", (rid,)
+        ).fetchall()
+        assert len(checkpoints) == 2
+        for seq, raw in checkpoints:
             assert digest_json(raw) == store.event(rid, seq)["payload"]["checkpoint_hash"]
             assert raw == encode(store.replay(rid, through=seq - 1))
 
