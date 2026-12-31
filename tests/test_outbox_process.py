@@ -1,5 +1,6 @@
 """Kill the SQLite writer multiple times, including *inside* local COMMIT preparation."""
 
+import asyncio
 import json
 import os
 import signal
@@ -13,8 +14,11 @@ import pytest
 from backend.chaos.ledger import Ledger, Order
 from backend.chaos.outbox_bench import workflow
 from backend.chaos.windows import CLEAN, Case
+from backend.kernel.durable import Runtime
 from backend.kernel.intent_log import AMBIGUOUS, PREPARED, RECONCILING
 from backend.kernel.store import EventStore
+from backend.providers.simulator import Simulator
+from backend.supervisor import Supervisor
 from scripts.real_llm.payment_experiment import observed_run
 from scripts.real_llm.service import HIDDEN, stop_owned
 
@@ -43,7 +47,7 @@ def invoke(root: Path, generation: int, policy: str, barrier: str):
         db = root / "local.db"
         seen = observed_run(db)
         # The child can read its staged row. A new connection sees only the last commit.
-        if barrier == "after_prepare":
+        if barrier in {"after_prepare", "after_review"}:
             assert not marker["in_tx"]
             assert seen["outbox"] == marker["outbox"]
             assert seen["head_seq"] == marker["seq"]
@@ -59,7 +63,11 @@ def invoke(root: Path, generation: int, policy: str, barrier: str):
             if barrier == "run.suspended":
                 assert marker["outbox"][0]["phase"] == AMBIGUOUS
                 assert seen["outbox"][0]["phase"] == PREPARED
-        assert not seen["tool_receipts"] and not seen["completed"]
+            if barrier in {"run.reviewed", "run.cancelled"}:
+                assert marker["outbox"][0]["phase"] == "COMMITTED"
+                assert seen["outbox"][0]["phase"] == seen["status"] == AMBIGUOUS
+        assert len(seen["tool_receipts"]) == int(barrier == "after_review")
+        assert not seen["completed"] and not seen["llm_receipts"]
         proc.kill()
         assert proc.wait(timeout=15) == (1 if os.name == "nt" else -signal.SIGKILL)
         assert observed_run(db) == seen
@@ -115,3 +123,52 @@ def test_real_wal_rollback_survives_another_kill_during_recovery(
         assert all(
             d.execute("PRAGMA integrity_check").fetchone()[0] == "ok" for d in (db.db, book.db)
         )
+
+
+@pytest.mark.stress
+@pytest.mark.parametrize("cancel", [False, True])
+def test_death_on_each_side_of_review_commit_cannot_lose_a_stop_or_repeat_the_debit(
+    tmp_path, cancel
+):
+    case = Case(0, "non_idempotent", 700, 0, CLEAN)
+    local, remote = tmp_path / "local.db", tmp_path / "bank.db"
+    with EventStore(local, full_sync=True) as db, Ledger(remote) as bank:
+        bank.provision([Order(case.key, case.policy, case.cents, True)])
+        db.create(workflow(case, "v3"), run_id="0")
+    invoke(tmp_path, 1, case.policy, "tool.completed")
+    invoke(tmp_path, 2, case.policy, "finish")
+
+    async def cancel_held(store):
+        supervisor = Supervisor(Runtime(store, Simulator(0, 0)))
+        await supervisor.cancel("0")
+        await supervisor.shutdown()
+
+    with EventStore(local, full_sync=True) as db:
+        if cancel:
+            asyncio.run(cancel_held(db))
+        before = db.replay("0")
+        ticket = db.review_queue()
+        assert before["status"] == AMBIGUOUS and len(ticket) == 1
+    # Same evidence, same ticket. A crashed operator must either leave the
+    # original review intact or publish both the receipt and its disposition.
+    result = "run.cancelled" if cancel else "run.reviewed"
+    invoke(tmp_path, 3, case.policy, result)
+    with EventStore(local) as db:
+        assert db.replay("0") == before and db.review_queue() == ticket
+        assert not db.pending()
+    invoke(tmp_path, 4, case.policy, "after_review")
+    with EventStore(local) as db:
+        assert not db.review_queue()
+        assert db.pending() == ([] if cancel else ["0"])
+        assert db.events("0")[-1]["kind"] == result
+        assert db.replay("0")["status"] == ("cancelled" if cancel else "pending")
+    invoke(tmp_path, 5, case.policy, "finish")
+    with EventStore(local) as db, Ledger(remote) as bank:
+        assert db.replay("0")["status"] == ("cancelled" if cancel else "completed")
+        events = db.events("0")
+        (receipt,) = [e["payload"] for e in events if e["kind"] == "tool.completed"]
+        ledger = bank.snapshot()
+        assert len(ledger["debits"]) == len(ledger["operations"]) == 1
+        assert receipt["output"] == ledger["debits"][0]["receipt"]
+        assert receipt["source"] == "manual"
+        assert sum(e["kind"] == "llm.started" for e in events) == (0 if cancel else 2)

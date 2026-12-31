@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +12,7 @@ from backend.kernel.intent_log import AMBIGUOUS
 from backend.kernel.store import EventStore
 from backend.providers.simulator import Simulator
 from examples.durable_outbox import exercise
-from scripts.review_outbox import main, queue
+from scripts.review_outbox import Ticket, apply_ticket, main, queue
 
 
 @pytest.mark.parametrize(
@@ -102,3 +103,33 @@ def test_review_never_creates_a_missing_database(tmp_path):
     with pytest.raises(FileNotFoundError):
         queue(path)
     assert not path.exists()
+
+
+@pytest.fixture
+def documented_ticket():
+    readme = (Path(__file__).resolve().parents[1] / "examples/README.md").read_text(encoding="utf8")
+    section = readme.split('id="outbox"', 1)[1]
+    return Ticket.model_validate_json(section.split("```json", 1)[1].split("```", 1)[0])
+
+
+async def test_documented_ticket_matches_the_example_before_and_after_resumption(
+    tmp_path, documented_ticket
+):
+    ticket = documented_ticket
+    folder = tmp_path / "review-demo"
+    await exercise(folder, "non_idempotent")
+    db = folder / "local.db"
+    with Ledger(folder / "sandbox.db") as bank:
+        before = bank.snapshot()
+    assert ticket.review.output == before["debits"][0]["receipt"]
+    assert apply_ticket(db, ticket)["status"] == "pending"
+    with EventStore(db, full_sync=True) as store:
+        await Runtime(store, Simulator(0, 0)).execute(ticket.run_id)
+        assert store.replay(ticket.run_id)["status"] == "completed"
+        assert [
+            e["payload"]["source"]
+            for e in store.events(ticket.run_id)
+            if e["kind"] == "tool.completed"
+        ] == ["manual"]
+    with Ledger(folder / "sandbox.db") as bank:
+        assert bank.snapshot() == before
