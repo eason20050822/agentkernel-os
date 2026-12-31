@@ -238,6 +238,8 @@
 
 ## 复查与复跑
 
+两项补充实验分别回答不同问题。若恢复进程也丢了响应，见[整批连续强杀](OUTBOX_PROTOCOL.md#batch-kill)。换一批种子后延迟差值如何变化，见[独立复核](OUTBOX_REPLICATION.md)。两组数据都未计入上表。
+
 [预设实验方案](OUTBOX_PROTOCOL.md) · [原始逐单记录](data/outbox-v3.jsonl.xz) · [前端同源汇总](../backend/chaos/outbox_results.json) · [账本复核](../backend/chaos/ledger_audit.py) · [计分](../backend/chaos/outbox_metrics.py) · [配对统计](../scripts/outbox_stats.py)
 
 ```bash
