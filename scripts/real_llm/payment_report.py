@@ -110,6 +110,8 @@ def combine(legacy: dict, study: dict) -> str:
 
 六次实机强杀期间，上游一直保留原账本。若网关接管时丢失已确认的流水，原键和新代次也可能拦不住重复入账。另测的[旧副本反例](OUTBOX_PROTOCOL.md#gateway-failover)使用模拟模型，不能和本节的真实推理混为一组。
 
+六次重启也都保留了已提交的本地 WAL。另一次[本地回档对照](OUTBOX_PROTOCOL.md#local-restore)在模拟环境下把任务库恢复到意图写入前。网关仍有全部 100 笔，先执行一个只读任务再恢复支付却多扣 73 笔。两类反例均不计入实机强杀次数或推理耗时。
+
 ### 归档与复现
 
 - 采集区间为 `{study["started_utc"]}` 至 `{study["finished_utc"]}`。{study["host"]["os"]}，Python {study["host"]["python"]}，SQLite {study["host"]["sqlite"]}，设备 {engine["device"]}，`{receiver}`。

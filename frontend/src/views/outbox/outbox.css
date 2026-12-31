@@ -893,5 +893,20 @@
   }
   .ob-grid-table :is(td, th) {
     font-size: 11px;
+    padding-block: 6px;
+  }
+  .ob-paired dl > div {
+    padding-block: 4px;
+    gap: 3px;
+  }
+  .ob-continuity {
+    padding-block: 0;
+  }
+  .ob-continuity summary {
+    min-height: 44px;
+  }
+  .ob-rounds {
+    margin-top: 14px;
+    padding-top: 12px;
   }
 }
