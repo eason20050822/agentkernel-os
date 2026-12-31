@@ -126,16 +126,18 @@ async def test_cancel_from_a_new_connection_fully_syncs_the_stop_record(tmp_path
         assert db.replay("0")["stop_after_review"]["terminal"] == "run.cancelled"
 
 
-@pytest.mark.parametrize("cancelled", [False, True])
-async def test_only_one_operator_can_confirm_the_same_held_receipt(tmp_path, cancelled):
+@pytest.mark.parametrize("concurrent", [False, True])
+async def test_stop_wins_if_two_reviewers_race_with_cancellation(tmp_path, concurrent):
     path, account = tmp_path / "local.db", tmp_path / "bank.db"
     row, snapshot = await held_order(path, account)
-    if cancelled:
+    barrier = threading.Barrier(3 if concurrent else 2, timeout=15)
+
+    def cancel():
         with EventStore(path) as db:
             supervisor = Supervisor(Runtime(db, Simulator(0, 0)))
-            await supervisor.cancel("0")
-            await supervisor.shutdown()
-    barrier = threading.Barrier(2, timeout=15)
+            if concurrent:
+                barrier.wait()
+            asyncio.run(supervisor.cancel("0"))
 
     def confirm(actor):
         with EventStore(path) as db:
@@ -154,15 +156,23 @@ async def test_only_one_operator_can_confirm_the_same_held_receipt(tmp_path, can
                 return "stale"
 
     actors = ["first", "second"]
-    results = await asyncio.gather(*(asyncio.to_thread(confirm, name) for name in actors))
-    status = "cancelled" if cancelled else "pending"
-    assert sorted(results) == [status, "stale"]
+    jobs = [asyncio.to_thread(confirm, name) for name in actors]
+    if concurrent:
+        jobs.append(asyncio.to_thread(cancel))
+    else:
+        await asyncio.to_thread(cancel)
+    results = (await asyncio.gather(*jobs))[:2]
+    assert results.count("stale") == 1
+    winner = 1 - results.index("stale")
+    # A confirmation can finish before the cancellation acquires the writer lock.
+    # Even then the next dispatcher must see a terminal stop, never a pending DAG.
+    assert results[winner] in ({"cancelled", "pending"} if concurrent else {"cancelled"})
     with EventStore(path) as db, Ledger(account) as bank:
-        assert db.replay("0")["status"] == status and not db.review_queue()
+        assert db.replay("0")["status"] == "cancelled" and not db.review_queue()
         (receipt,) = (e["payload"] for e in db.events() if e["kind"] == "tool.completed")
-        assert receipt["review"]["actor"] == actors[results.index(status)]
+        assert receipt["review"]["actor"] == actors[winner]
         assert receipt["output"] == snapshot["debits"][0]["receipt"]
         runtime = Runtime(db, Simulator(0, 0))
-        assert await runtime.recover_pending() == ([] if cancelled else ["0"])
-        assert runtime.provider.calls == (0 if cancelled else 2)
+        assert await runtime.recover_pending() == []
+        assert runtime.provider.calls == 0
         assert bank.snapshot() == snapshot
