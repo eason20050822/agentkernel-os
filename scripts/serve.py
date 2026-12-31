@@ -31,6 +31,7 @@ PUBLIC_ARCHIVES = (
     "real_llm_outbox.json",
     "outbox_results.json",
     "outbox_failover.json",
+    "outbox_restore.json",
 )
 
 

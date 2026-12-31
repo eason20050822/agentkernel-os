@@ -5,6 +5,7 @@ import fleet from '../src/data/fleet.json' with { type: 'json' }
 import payments from '../../backend/chaos/real_llm_outbox.json' with { type: 'json' }
 import grid from '../../backend/chaos/outbox_results.json' with { type: 'json' }
 import replicas from '../../backend/chaos/outbox_failover.json' with { type: 'json' }
+import restore from '../../backend/chaos/outbox_restore.json' with { type: 'json' }
 
 const file = new URL('../../artifacts/AgentKernel-OS.html', import.meta.url)
 await access(file)
@@ -143,9 +144,15 @@ async function check(page, mobile) {
   await expect(page.locator('.ob-replica')).toContainText(
     replicas.branches.stale.extra_cents.toLocaleString('en-US') + ' 沙箱分',
   )
+  await activate(page.locator('.ob-restore summary'))
+  await expect(page.locator('.ob-restore')).toContainText(
+    restore.branches.advanced.extra_cents.toLocaleString('en-US') + ' 沙箱分',
+  )
+  await expect(page.locator('.ob-restore')).toContainText(restore.branches.checked.blocked + ' 单启动')
   for (const [action, name] of [
     ['导出实机记录', 'real_llm_outbox.json'],
     ['导出接管记录', 'outbox_failover.json'],
+    ['导出回档记录', 'outbox_restore.json'],
     ['导出对照汇总', 'outbox_results.json'],
   ]) {
     const [download] = await Promise.all([page.waitForEvent('download'), activate(button(action))])

@@ -93,6 +93,8 @@
 
 **零重复有前提。** 网关必须保留已确认的流水。用旧副本接管同一批 100 单时，沿用原标识却缺失后 50 笔记录，v3 仍会多扣 38 笔。显式标记账本已更换可以阻止重发，代价是 100 单全部转人工。[查看反例与逐单证据](docs/OUTBOX_PROTOCOL.md#gateway-failover)
 
+**本地备份也有恢复边界。** 网关保留全部 100 笔，但内核恢复到写意图前，再跑一个只读任务，代次提高了 8。此时 100 单都显示完成，实际多扣 73 笔。用独立流水核对到意图缺失后，实验脚本在发包前阻断了整个批次。[四种回档结果](docs/OUTBOX_PROTOCOL.md#local-restore)
+
 [打开副作用围栏](https://eason20050822.github.io/agentkernel-os/#/outbox) · [六种负载与置信区间](docs/OUTBOX_BENCHMARK_REPORT.md) · [预设实验方案](docs/OUTBOX_PROTOCOL.md) · [协议与限制](docs/ARCHITECTURE_AND_WALKTHROUGH.md#outbox) · [本机复核](examples/README.md#outbox)
 
 [![网关入账、本地回执与恢复后两版执行路径的逐笔对照](docs/images/outbox.png)](https://eason20050822.github.io/agentkernel-os/#/outbox)
@@ -239,6 +241,7 @@ python -m scripts.benchmark_outbox --check
 python -m scripts.batch_outbox --check
 python -m scripts.replicate_outbox --check
 python -m scripts.gateway_failover --check
+python -m scripts.local_restore --check
 ruff check backend examples scripts tests
 ruff format --check backend examples scripts tests
 Set-Location frontend

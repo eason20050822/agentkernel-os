@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import grid from '../../backend/chaos/outbox_results.json' with { type: 'json' }
 import replicas from '../../backend/chaos/outbox_failover.json' with { type: 'json' }
+import restore from '../../backend/chaos/outbox_restore.json' with { type: 'json' }
 import study from '../../backend/chaos/real_llm_outbox.json' with { type: 'json' }
 import { expect, fits, test } from './fixture'
 
@@ -74,6 +75,31 @@ for (const width of [1440, 375, 320]) {
       await expect(page.getByRole('link', { name: '复现反例' })).toHaveAttribute(
         'href',
         /OUTBOX_PROTOCOL.md#gateway-failover$/,
+      )
+      await fits(page)
+      await summary.press('Enter')
+      await expect(table).toBeHidden()
+    })
+
+    test('本地回档与接管分开核对，区分代次复用、重复入账和启动前阻断', async ({ page }) => {
+      await page.goto(base)
+      const summary = page.locator('.ob-restore summary')
+      await summary.press('Enter')
+      await expect(summary).toBeFocused()
+      const table = page.getByRole('table', { name: '四种本地恢复结果' })
+      const { intact, old, advanced, checked } = restore.branches
+      await expect(table.locator('tbody td')).toHaveText(
+        [intact, old, advanced, checked].flatMap((r) =>
+          [r.operations, r.duplicates, r.completed].map(String),
+        ),
+      )
+      await expect(table.locator('.ob-extra')).toHaveText(String(advanced.duplicates))
+      const content = page.locator('.ob-restore')
+      await expect(content).toContainText(integer(advanced.extra_cents) + ' 沙箱分')
+      await expect(content).toContainText(checked.blocked + ' 单启动')
+      await expect(content.getByRole('link', { name: '核对回档证据' })).toHaveAttribute(
+        'href',
+        /OUTBOX_PROTOCOL.md#local-restore$/,
       )
       await fits(page)
       await summary.press('Enter')
@@ -270,9 +296,11 @@ test('键盘切换和前进后退保留焦点，各契约独立记住正在查�
 test('浏览器导出保留数字表示、事件摘要和归档原始字节', async ({ page }) => {
   await page.goto(base)
   await page.locator('.ob-replica summary').click()
+  await page.locator('.ob-restore summary').click()
   for (const [label, name] of [
     ['导出实机记录', 'real_llm_outbox.json'],
     ['导出接管记录', 'outbox_failover.json'],
+    ['导出回档记录', 'outbox_restore.json'],
     ['导出对照汇总', 'outbox_results.json'],
   ]) {
     const pending = page.waitForEvent('download')

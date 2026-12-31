@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpRight, ChevronDown, FlaskConical, Scale } from 'lucide-react'
 import { RoundChart } from './RoundChart'
-import { GatewayFailover } from './GatewayFailover'
+import { GatewayFailover, LocalRestore } from './GatewayFailover'
 import { integer } from '../../format'
 import { docs, scenarioKeys, scenarios, type Scenario } from './data'
 import { grid, saveGrid } from './grid'
@@ -242,6 +242,7 @@ export default function GridStudy({
       </div>
       <RoundChart scenario={scenario} baseline={baseline} />
       <GatewayFailover />
+      <LocalRestore />
       <div className="ob-method">
         <details>
           <summary>

@@ -100,6 +100,8 @@ async function audit(page, route, report) {
     await page.locator('.ob-method summary').press('Enter')
     await page.locator('.ob-replica summary').press('Enter')
     await focusCheck('inspect gateway failover', '.ob-replica summary')
+    await page.locator('.ob-restore summary').press('Enter')
+    await focusCheck('inspect local rollback', '.ob-restore summary')
     await scan('outbox/paired-cohorts', '.ob-grid')
     const slider = page.getByRole('slider', { name: '查看配对轮次' })
     await slider.press('Home')

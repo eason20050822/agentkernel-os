@@ -663,33 +663,37 @@
 .ob-batch tbody tr:last-child :is(td, th) {
   color: var(--mint);
 }
-.ob-replica {
+.ob-continuity {
   margin-top: 16px;
   border-block: 1px solid var(--line);
   padding-block: 10px;
 }
-.ob-replica .ob-measures {
+.ob-continuity + .ob-continuity {
+  border-top: 0;
+  margin-top: 0;
+}
+.ob-continuity .ob-measures {
   padding-block: 12px;
 }
-.ob-replica h3 {
+.ob-continuity h3 {
   font-size: 14px;
   margin-bottom: 6px;
 }
-.ob-replica p {
+.ob-continuity p {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
   margin-bottom: 12px;
 }
-.ob-replica tbody tr:nth-child(2) td:nth-child(3) {
+.ob-continuity .ob-extra {
   color: #ff9fb4;
   background: #281e29;
 }
-.ob-replica .actions {
+.ob-continuity .actions {
   gap: 16px;
   flex-wrap: wrap;
 }
-.ob-replica .text-link {
+.ob-continuity .text-link {
   min-height: 30px;
 }
 .ob-method {
